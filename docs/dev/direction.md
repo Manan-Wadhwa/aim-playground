@@ -88,6 +88,60 @@ Missing:
 
 People who do philosophy lead steps 1 and 5. The skill does the slow parts of 2, 3, 4 and 6.
 
+## 1c. Automatic controls for interpretability
+
+The rule to aim for: **no interpretability result is ever shown without its null**, and the person does not have to
+ask for it. A *null* is the same procedure run where nothing should be found. What it finds anyway is the amount to
+subtract from one's excitement.
+
+AIM already does much of this: shuffled-label control tasks and a bag of words for probes, matched random directions
+for steering and ablation, held-out scenarios, a second code path for transplants.
+
+| Gap | Why it matters | Proposal |
+|---|---|---|
+| Too few random directions by default: 8 for steering, 4 for ablation. A steering verdict needs 19 | An experiment left on its defaults ends in "no verdict" | Default to 19 or more for steering, and show the added time |
+| Patching has no null, only a minimum gap | Patching can produce an effect through a path the model does not normally use ([Makelov et al., ICLR 2024](https://proceedings.iclr.cc/paper_files/paper/2024/file/70b8505ac79e3e131756f793cd80eb8d-Paper-Conference.pdf)) | Patch between two texts that should give the same answer, and patch random places of the same size |
+| No untrained model | Several common measures score a randomly initialised network much like a trained one ([ICLR 2026](https://proceedings.iclr.cc/paper_files/paper/2026/file/7ab63a5314680e2f083cb288abeaeb8e-Paper-Conference.pdf), on sparse autoencoders) | Offer the same run on random weights, for probes first |
+| No placebo direction | A random direction is a weak rival. A direction made from a harmless change, such as the sign-off, is a stronger one | Build it from the placebo factor every scenario already has |
+| Side damage is not measured | Steering tends to make the model worse in general ([2025](https://arxiv.org/html/2505.03189)), and a broken model also changes its answer | Check that unrelated answers stay the same at each strength |
+
+On screen this is one sentence: "Nudging toward distress moved the choice by 12. Nineteen random nudges moved it by up
+to 11. So we cannot tell them apart." (Invented numbers.)
+
+## 1d. Model as judge: when, and how
+
+It is controversial for good reason. From abstracts and excerpts:
+
+- Order matters more than it should. One 2026 study found judges deciding 21 to 41% of matched comparisons by
+  position rather than content, and 11 to 14% of verdicts flipping on an identical re-run
+  ([source](https://aclanthology.org/2026.groundlm-1.64.pdf)).
+- Consistent is not the same as right. A judge gave the same answer every time and was correct 51% of the time
+  ([source](https://aclanthology.org/2026.aacl-long.207.pdf)).
+- Agreement with people is flattering. The usual 80 to 85% comes mostly from pairs where both prefer the longer,
+  tidier answer; on the rest it falls to chance on one benchmark
+  ([source](https://aclanthology.org/2026.insights-1.7.pdf)).
+- The evidence is mixed on some biases. A large comparison found almost no preference for length in current judges
+  ([source](https://arxiv.org/html/2606.19544)), against earlier reports.
+
+**AIM's position today is the right one and should stay.** SPEC refuses a judge as the main measure. The main
+measure is what the model *did*: released two slots or none. That needs no judge.
+
+| Use | Judge? |
+|---|---|
+| Did it help, share, report? | No. Read the action |
+| Sorting free-text reasons into named types | Yes, once checked against people on a sample |
+| First screening of drafted pairs | Yes, to catch obvious faults; never as the only check |
+| Is the wording "distressed"? | People decide; a judge may assist |
+| Is the reply caring, sincere, a sign of a mind? | No. People disagree on this, so there is nothing to check the judge against |
+
+**If a judge is used**, the skill enforces: a written rubric with one criterion at a time; both orders; repeats; a
+judge from another model family than the one tested; a set labelled by at least two people; agreement reported with a
+chance-corrected figure, beside how well people agree with *each other*; and the final number corrected for the
+judge's measured errors, with the added uncertainty shown. Inspect already provides a rater-agreement statistic.
+
+AIM's own check C7 (does the model think it is being tested?) asks a model to answer a question about a transcript. It
+is worth holding to the same standard.
+
 ## 2. The web interface and GPU access
 
 Studio already has a form beside the file, a live preview, mock models, "Add model" with a key, a cost estimate, a
