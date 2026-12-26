@@ -37,6 +37,57 @@ and a free mock model. The first version is therefore mostly careful writing.
 - A wording drafted by an agent is marked as drafted by an agent and unvalidated. SPEC §1.2 says this project is
   not a stimulus generator. A toolkit that drafts scenarios comes close to that line, so the line needs restating.
 
+## 1b. A skill that builds data sets and contrastive pairs
+
+Asked for by the maintainer: skills that generate a proper data set and contrastive pairs from real literature, with
+statistical and research rigour. A *contrastive pair* is two texts that differ only in the idea under test. Pairs are
+what steering directions, probes and AIM's own comparisons are all made from.
+
+### What the literature says (abstracts and excerpts read, not the full papers)
+
+| Finding | Source | What it means for the skill |
+|---|---|---|
+| Steering often fails or reverses for some inputs, and accidental features of the data drive part of it. How steerable something is depends mostly on the data set, not the model | [Analysing the generalisation and reliability of steering vectors](https://proceedings.neurips.cc/paper_files/paper/2024/file/fb3ad59a84799bfb8d700e56d19c231b-Paper-Conference.pdf), NeurIPS 2024 | The pairs are the experiment. This is the right place for the effort |
+| Gains level off at about 80 to 100 examples, and it works reliably only on text like the text it was built from | [Patterns and mechanisms of contrastive activation engineering](https://arxiv.org/html/2505.03189), 2025 | Aim for about 100 varied pairs, and test on situations that were held out |
+| Steering works better when the pairs agree with each other on a direction and the two sides separate well | [Understanding (un)reliability of steering vectors](https://arxiv.org/html/2505.22637), 2025 | A cheap check before steering: "these pairs do not agree, so do not trust a slider made from them" |
+| Models can write good test items: people agreed with 95.7% of labels. Quality fell on complex topics | [Model-written evaluations](https://aclanthology.org/2023.findings-acl.847.pdf), ACL Findings 2023 | Drafting by a model is defensible. Moral wording is a complex topic, so people must check |
+| Models checking minimal pairs agree with people overall but miss most of the bad pairs. None was worth more than one human judge, and filtering this way makes the test easier | [LLM validation makes minimal-pair benchmarks easier](https://arxiv.org/html/2611.13788v2), preprint | A model must never be the only checker |
+| In one study, 35 of 176 references written by GPT-4o were invented | [JMIR Mental Health](https://mental.jmir.org/2025/1/e80371), 2025 | Every reference is looked up, never remembered |
+
+### What the skill would do
+
+1. **Define.** Ask what the idea is, what it is not, and what it is easily confused with. "Distressed, not merely
+   urgent." A person approves this before anything is written.
+2. **Ground.** Search for how others have defined and worded it. Each paper is looked up in an index such as OpenAlex
+   or Crossref, with the sentence that supports the claim quoted. If it cannot be found, it is not cited.
+3. **Write pairs.** Many different situations, one change per pair, both sides matched in length and form. Also a
+   *neutral* change that should do nothing, and near-miss pairs (urgent but not distressed).
+4. **Check by machine.** Length, repeated phrases, near-duplicates, and whether the sides can be told apart from
+   surface words alone. If a simple word count can separate them, a slider made from them may be about words.
+5. **Check by people.** A short rating sheet, labels hidden, two or more raters, agreement reported.
+6. **Lock.** Split into *build* and *test* by situation, save where each text came from, and preregister.
+
+Every set carries a label: *drafted*, *machine-checked* or *rated by people*. Only the last may support a claim.
+
+### Rigour: what AIM has, and what is missing
+
+Already built: preregistration with a planned size and a deviations log, intervals that respect the scenario as the
+unit, Holm and Benjamini-Hochberg corrections, equivalence tests, sample-size calculation, random directions, shuffled
+labels and a bag-of-words baseline. So the statistics are mostly there. They are in a Python module that a philosopher
+will not open.
+
+Missing:
+
+- **Enough different situations.** `queue_plea` has two, which differ only in the job name and two numbers. More
+  repeats of the same two do not make a finding general. For a paired comparison at 80% power, a medium effect needs
+  about 34 situations and a small one about 199.
+- **A plain-language planner**: "How small a difference would matter to you?" turned into a number of situations, a
+  time and a price.
+- **The statistics in Studio**, applied by default and explained in a sentence, not offered as a menu.
+- **Literature lookup**: nothing exists. It sends search terms to an outside service, so it must ask first (SPEC §1.3).
+
+People who do philosophy lead steps 1 and 5. The skill does the slow parts of 2, 3, 4 and 6.
+
 ## 2. The web interface and GPU access
 
 Studio already has a form beside the file, a live preview, mock models, "Add model" with a key, a cost estimate, a
