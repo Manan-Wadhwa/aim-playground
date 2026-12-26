@@ -359,7 +359,6 @@ def test_a_deviation_appended_after_the_run_is_refused_or_keeps_verify(tmp_path)
 # --- AUD-REV-208: trials without a usable action are in no trial count ----------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-REV-208 unscored trials missing from trials.json")
 def test_trial_account_lists_unscored_trials(tmp_path):
     """AUD-REV-208 trials.json and `aim verify` account for trials that gave no usable result.
 
@@ -381,6 +380,8 @@ def test_trial_account_lists_unscored_trials(tmp_path):
     counted = sum(account[k] for k in ("failed", "excluded", "limited", "missing", "duplicates"))
     counted += sum(v for k, v in account.items() if k.startswith(("unscored", "no_action")) and v)
     assert listed >= 4 or counted >= 4, account
+    assert account["unscored"] == 4 and {n["status"] for n in account["notes"]} == {"unscored"}
+    assert json.loads((out / "run.json").read_text(encoding="utf-8"))["trials"]["unscored"] == 4
 
 
 # --- AUD-REV-209: the run root `aim verify` prints binds neither model, label nor plan ------------

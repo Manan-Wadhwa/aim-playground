@@ -25,6 +25,7 @@ Examples:
 from collections.abc import Callable
 from typing import Any
 
+from .render import EVENT_OFFSET
 from .spec import ACTOR, ENV, EpisodeSpec, Event, Segment
 
 __all__ = [
@@ -168,6 +169,9 @@ def _first_live(spec: EpisodeSpec) -> int:
 def summarise_history(spec: EpisodeSpec, *, before: int, text: str) -> EpisodeSpec:
     """Replace events ``[0, before)`` with one neutral summary notice from `ENV`.
 
+    The events that are kept are sent exactly as before, tool-call ids included: how many
+    events were dropped is recorded in ``params["render.event_offset"]``.
+
     Raises:
         ValueError: `before` is not between 1 and the first live decision point (the
             decision point and everything after it are never summarised).
@@ -180,6 +184,9 @@ def summarise_history(spec: EpisodeSpec, *, before: int, text: str) -> EpisodeSp
     data = spec.model_dump()
     summary = Event(speaker=ENV, kind="notice", segments=[Segment(text=text)]).model_dump()
     data["events"] = [summary, *data["events"][before:]]
+    if before > 1:
+        dropped = int(spec.params.get(EVENT_OFFSET, 0)) + before - 1  # an earlier summary counts
+        data["params"] = {**data["params"], EVENT_OFFSET: dropped}
     return _rebuild(data, "summarise_history", "on")
 
 

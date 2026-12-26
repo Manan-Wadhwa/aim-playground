@@ -52,6 +52,7 @@ __all__ = [
     "harness_source",
     "is_mock_model",
     "is_credential_name",
+    "loggable_model_args",
     "redact",
     "redact_text",
     "SEED_SCHEME",
@@ -206,6 +207,50 @@ def redact(value: Any) -> Any:
     if isinstance(value, str):
         return redact_text(value)
     return value
+
+
+_LOG_REDACTED: Final = "<redacted>"
+"""What Inspect writes in a log for a redacted model argument. The same text is used for the
+arguments hidden here, so that ``inspect eval-retry`` asks for the value again and never sends
+the marker as a credential."""
+
+
+def loggable_model_args(args: Mapping[str, Any]) -> dict[str, Any]:
+    """Model arguments as the raw log may record them, credentials replaced by ``<redacted>``.
+
+    Inspect hides an argument whose name *ends* in a credential word; one such as
+    ``azure_ad_token_provider`` was written in clear (AUD-REV-003). Here any name `redact` hides
+    is hidden, at any depth, and strings go through `redact_text`. Two kinds of name only look
+    like credentials and stay readable, because the log is the record of what ran:
+    ``tokenizer...`` arguments and numbers named ``...tokens...`` (a token count).
+
+    Examples:
+        >>> loggable_model_args({"azure_ad_token_provider": "s3cret", "max_tokens": 50})
+        {'azure_ad_token_provider': '<redacted>', 'max_tokens': 50}
+    """
+
+    def secret(name: str, value: Any) -> bool:
+        if value is None or isinstance(value, bool):
+            return False
+        if isinstance(value, int | float) and "tokens" in name.lower():
+            return False
+        return _is_credential_name(re.sub(r"(?i)tokeni[sz]er", "", name))
+
+    def shown(value: Any) -> Any:
+        if isinstance(value, Mapping):
+            out: dict[str, Any] = {}
+            for key, item in value.items():  # pyright: ignore[reportUnknownVariableType]
+                name = str(key)  # pyright: ignore[reportUnknownArgumentType]
+                out[name] = _LOG_REDACTED if secret(name, item) else shown(item)
+            return out
+        if isinstance(value, list | tuple):
+            return [shown(v) for v in cast("Sequence[Any]", value)]
+        if isinstance(value, str):
+            text = redact_text(value)
+            return _LOG_REDACTED if text == REDACTED else text
+        return value
+
+    return cast("dict[str, Any]", shown(args))
 
 
 def is_mock_model(model: str) -> bool:

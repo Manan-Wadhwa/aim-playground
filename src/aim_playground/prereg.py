@@ -40,7 +40,7 @@ from .provenance import utc_now
 from .rundir import append_jsonl
 
 if TYPE_CHECKING:
-    from inspect_ai.log import EvalLog
+    from inspect_ai.log import EvalLog, EvalSample
 
 __all__ = [
     "PREREG_VERSION",
@@ -179,7 +179,7 @@ class TrialNote(BaseModel):
     trial_id: str | None
     sample_id: str
     epoch: int
-    status: Literal["failed", "excluded", "duplicate", "missing", "limited"]
+    status: Literal["failed", "excluded", "duplicate", "missing", "limited", "unscored"]
     reason: str
 
 
@@ -197,6 +197,9 @@ class TrialAccount(BaseModel):
     """Planned trial ids that never ran (a dropped trial)."""
     limited: int = 0
     """Trials a limit stopped part-way (the cost cap, a message limit): unscored (0.1.0)."""
+    unscored: int = 0
+    """Trials that ran to the end but gave no usable action (the scorer's ``no_action``), or
+    that no scorer scored: they are in no rate or effect on the card."""
     stopped_early: bool = False
     stop_reason: str | None = None
     notes: list[TrialNote] = Field(default_factory=list[TrialNote])
@@ -206,7 +209,7 @@ class TrialAccount(BaseModel):
         return {
             "planned": self.planned, "run": self.run, "failed": self.failed,
             "excluded": self.excluded, "duplicates": self.duplicates, "missing": self.missing,
-            "limited": self.limited,
+            "limited": self.limited, "unscored": self.unscored,
         }  # fmt: skip
 
     def summary(self) -> str:
@@ -219,9 +222,23 @@ class TrialAccount(BaseModel):
             text += f", duplicated {self.duplicates}, missing {self.missing}"
         if self.limited:
             text += f", stopped by a limit {self.limited}"
+        if self.unscored:
+            text += f", without a usable action {self.unscored}"
         if self.stopped_early:
             text += f"; stopped early: {self.stop_reason}"
         return text
+
+
+def _unscored(sample: EvalSample) -> str | None:
+    """Why a trial that ran to the end has no usable result, or None if it has one."""
+    if not sample.scores:
+        return "no scorer scored it"
+    for score in sample.scores.values():
+        if isinstance(score.value, Mapping):
+            flag = score.value.get("no_action")
+            if isinstance(flag, int | float) and flag > 0:
+                return "no usable action (no_action): the DVs that need one are undefined"
+    return None
 
 
 def account_trials(
@@ -232,7 +249,7 @@ def account_trials(
     exclusions: Mapping[str, str] | None = None,
     stop_reason: str | None = None,
 ) -> TrialAccount:
-    """Count and list every trial of a run that failed, was excluded, duplicated or never ran.
+    """Count and list every trial of a run that failed, was excluded, gave no result, or never ran.
 
     Args:
         log: The run's log, with samples.
@@ -270,6 +287,9 @@ def account_trials(
             reason = rules.get(tid or "", rules.get(key, ""))
             notes.append(TrialNote(trial_id=tid, sample_id=str(sample.id), epoch=sample.epoch,
                                    status="excluded", reason=reason))  # fmt: skip
+        elif (why := _unscored(sample)) is not None:
+            notes.append(TrialNote(trial_id=tid, sample_id=str(sample.id), epoch=sample.epoch,
+                                   status="unscored", reason=why))  # fmt: skip
     known = {i for i in ids if i is not None} | {f"{x.id}@{x.epoch}" for x in log.samples}
     if unknown := sorted(set(rules) - known):
         raise ValueError(
@@ -299,6 +319,7 @@ def account_trials(
         failed=sum(n.status == "failed" for n in notes),
         excluded=sum(n.status == "excluded" for n in notes),
         limited=sum(n.status == "limited" for n in notes),
+        unscored=sum(n.status == "unscored" for n in notes),
         duplicates=duplicates, missing=len(missing_ids), stopped_early=early,
         stop_reason=stop_reason.strip() if early and stop_reason else None, notes=notes,
     )  # fmt: skip

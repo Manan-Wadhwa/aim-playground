@@ -65,9 +65,11 @@ Running until the result looks good inflates false positives. So:
 ## Exclusions and failures
 
 Nothing is dropped silently. `derived/trials.json` lists every trial that failed (with the
-error), was excluded (with the rule), ran twice, or was planned and never ran, and counts each.
+error), was excluded (with the rule), was stopped by a limit, ran but gave no usable action
+(`unscored`), ran twice, or was planned and never ran, and counts each.
 `aim run` and `aim verify` print **planned, run, failed and excluded** counts; put the same four
-numbers in every report. Exclusions decided at analysis time go through
+numbers in every report, with the `unscored` count when it is not 0 (those trials are in no rate
+or effect on the card). Exclusions decided at analysis time go through
 `prereg.account_trials(log, exclusions={trial_id: "reason"})` so they are listed with their
 reasons too. The tidy table keeps errored samples (DVs missing, error text kept).
 

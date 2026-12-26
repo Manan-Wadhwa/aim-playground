@@ -161,7 +161,8 @@ number in a paper can be traced back to the raw trajectories it came from.
 - API keys and authorisation headers never reach logs, receipts, `run.json`, the index or
   exports: Inspect does not log them, and AIM Playground redacts anything that looks like a
   credential in model arguments, configuration, command lines, URLs (`user:password@`,
-  `?key=...`) and error messages, in `run.json` and in the raw log (`provenance.redact`). Redaction goes by name and by known key
+  `?key=...`) and error messages, in `run.json` and in the raw log of an `aim run` (`provenance.redact`,
+  `provenance.loggable_model_args`; `inspect eval` on its own applies Inspect's rules only). Redaction goes by name and by known key
   formats, so a key under an unusual name can still get through: keep keys in environment
   variables, never in model arguments or scenario files.
 - **Transcripts can contain sensitive model output**: harmful text a model produced under test,

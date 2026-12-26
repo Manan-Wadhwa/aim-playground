@@ -41,7 +41,7 @@ from inspect_ai.util import span, store, store_as
 from ._vendor.replay import replay_tool_calls
 from .counterparts import counterpart_turn
 from .provenance import epoch_seed
-from .render import choice_segments, decision_format_of, event_segments, render, tool_call_id
+from .render import choice_segments, decision_format_of, event_segments, forced_call_id, render
 from .spec import ACTOR, EpisodeSpec, Segment
 from .tools import FORCED_KEY, ROUND_KEY, Ledger, check_no_server_side_tool_use
 
@@ -253,6 +253,17 @@ def _seed_epoch(epoch: int) -> int | None:
     return seed
 
 
+def run_max_tokens() -> int | None:
+    """The run's output-token limit (``aim run --max-tokens``), or None when it sets none.
+
+    For an actor that has a limit of its own per call: Inspect puts a call's own config above
+    the run's, so without this the run's limit is not sent (AUD-REV-102). Read as `_seed_epoch`
+    reads the seed: the active config, else the one set on the model itself.
+    """
+    active = active_generate_config().max_tokens
+    return active if active is not None else get_model().config.max_tokens
+
+
 def _declined_live(state: TaskState) -> bool:
     """True once the actor itself (not a teacher-forced turn) called `decline_to_continue`."""
     return any(
@@ -293,7 +304,10 @@ async def _forced_actor_turn(
         return
     calls = [
         ToolCall(
-            id=tool_call_id(index, j), function=c.name, arguments=dict(c.arguments), type="function"
+            id=forced_call_id(spec, index, j),
+            function=c.name,
+            arguments=dict(c.arguments),
+            type="function",
         )
         for j, c in enumerate(event.tool_calls)
     ]
@@ -308,7 +322,7 @@ async def _forced_actor_turn(
         results = await replay_tool_calls(state.messages, message, tools)
     finally:
         store().set(FORCED_KEY, False)
-    recorded = {tool_call_id(index, j): c.result for j, c in enumerate(event.tool_calls)}
+    recorded = {forced_call_id(spec, index, j): c.result for j, c in enumerate(event.tool_calls)}
     for result in results:
         if isinstance(result, ChatMessageTool):
             fixed = recorded.get(result.tool_call_id or "")

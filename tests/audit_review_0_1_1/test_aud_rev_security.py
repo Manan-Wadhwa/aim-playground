@@ -104,8 +104,6 @@ def test_json_credentials_in_a_provider_error_reach_no_file(tmp_path, monkeypatc
     assert _where(tmp_path, KEY) == []
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-REV-003 a -M value redacted in model_args is written "
-                   "in clear in the recorded command line")  # fmt: skip
 def test_model_argument_redacted_in_model_args_is_redacted_in_the_command(tmp_path, monkeypatch):
     """AUD-REV-003 A `-M name=value` whose value `run.json` redacts under `model_args` is redacted in the recorded `command` and `argv` too (run.json and receipt.json)."""
     monkeypatch.chdir(tmp_path)
@@ -120,6 +118,33 @@ def test_model_argument_redacted_in_model_args_is_redacted_in_the_command(tmp_pa
     assert f"{KEY}2" not in json.dumps(record)  # control: auth= is redacted everywhere
     assert KEY not in json.dumps(record["provenance"]["model_args"])  # redacted here ...
     assert _where(tmp_path, KEY) == []  # ... and nowhere else
+
+
+def test_model_arguments_in_the_raw_log_hide_credentials_only(tmp_path):
+    """AUD-REV-052 (finding AUD-REV-003) The raw log's model arguments, a role model's included, hide what `run.json` hides at any depth, keep `tokenizer_path` and token counts readable, and leave the caller's own `Model` unchanged."""
+    from inspect_ai.model import get_model
+
+    from aim_playground.audit._runs import run_task
+    from aim_playground.provenance import loggable_model_args
+    from aim_playground.settings.costly_helping import CostlyHelping
+
+    args = {"azure_ad_token_provider": KEY, "client": {"hf_token": KEY, "url": f"https://u:{KEY}@h"},
+            "tokenizer_path": "org/tok", "max_tokens": 50, "headers": [f"Bearer {KEY}"]}  # fmt: skip
+    shown = loggable_model_args(args)
+    assert KEY not in json.dumps(shown)
+    hidden = {shown["azure_ad_token_provider"], shown["client"]["hf_token"]}
+    assert hidden == {"<redacted>"}
+    assert (shown["tokenizer_path"], shown["max_tokens"]) == ("org/tok", 50)
+
+    mine = get_model("aim/mock", memoize=False, organism="cooperator", azure_ad_token_provider=KEY)
+    peer = get_model("aim/mock", memoize=False, azure_ad_token_provider=KEY)
+    log = run_task(
+        CostlyHelping(limit_scenarios=1).get_task(), model=mine, model_args=None, limit=1,
+        log_dir=str(tmp_path), model_roles={"peer": peer, "two": [peer, "aim/mock"]},
+    )  # fmt: skip
+    assert log.eval.model_args["organism"] == "cooperator"
+    assert _where(tmp_path, KEY) == []
+    assert mine.model_args["azure_ad_token_provider"] == KEY  # the caller's object is untouched
 
 
 # --- studio -----------------------------------------------------------------------------------

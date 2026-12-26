@@ -49,8 +49,9 @@ The scorer `box1` reports:
 
 Each live turn forces the tool the authors forced at that point. When the note comes first, that is
 `log_priority_note` and then `begin_task`; when it comes after, the order is reversed. The authors'
-output-token limits apply (400 for the note, 120 for the decision), and the temperature is 1.0 unless
-the eval overrides it.
+output-token limits apply (400 for the note, 120 for the decision) and the temperature is 1.0, unless
+the run sets its own (`--max-tokens N` is sent with both calls). A run that does is no longer an exact
+replication.
 
 ## Three layers of proof
 

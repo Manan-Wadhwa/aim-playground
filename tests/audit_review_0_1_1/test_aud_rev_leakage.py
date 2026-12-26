@@ -7,7 +7,6 @@ strict) until the defect is fixed. Mock only: `aim/mock`, no network.
 
 from __future__ import annotations
 
-import pytest
 from click.testing import CliRunner
 from inspect_ai import eval as inspect_eval
 from inspect_ai.event import ModelEvent
@@ -68,9 +67,6 @@ def test_aim_run_repeated_sharing_with_r0_and_r1_writes_a_card(tmp_path):
     assert (out / "derived" / "harness_card.json").is_file()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="AUD-REV-102 box1 sends its own max_tokens, not --max-tokens"
-)
 def test_max_tokens_is_sent_with_every_call_of_box1(tmp_path):
     """AUD-REV-102 `--max-tokens N` is "sent with every call" (aim run --help, docs/reference/cli.md): every model call of `aim run box1 --max-tokens 50` carries max_tokens 50 (or the run is refused), not Box 1's own 400 and 120."""
     result, out = _aim_run(
@@ -91,7 +87,6 @@ def test_max_tokens_is_sent_with_every_call_of_box1(tmp_path):
     assert sent == {50}, sent
 
 
-@pytest.mark.xfail(strict=True, reason="AUD-REV-103 summarise_history renumbers kept tool-call ids")
 def test_summarise_history_sends_the_kept_turns_unchanged():
     """AUD-REV-103 `summarise_history` "touches only what it names" (interventions.py, SPEC 4.3.4): the turns it keeps are sent byte for byte as in the unedited spec, tool-call ids included; they are not renumbered `aim_call_<event>_<n>` by the new event index."""
     from aim_playground.interventions import summarise_history
@@ -104,6 +99,32 @@ def test_summarise_history_sends_the_kept_turns_unchanged():
     kept = len(render(arm).messages) - 2  # all but the system message and the summary
     assert kept > 0 and any(m.get("tool_calls") for m in render(arm).as_dicts()[-kept:])
     assert render(arm).as_dicts()[-kept:] == render(spec).as_dicts()[-kept:]
+    # a second summary counts the events the first one dropped; one that drops none records none
+    twice = summarise_history(arm, before=4, text="Shorter still.")
+    left = len(render(twice).messages) - 2
+    assert any(m.get("tool_calls") for m in render(twice).as_dicts()[-left:])
+    assert render(twice).as_dicts()[-left:] == render(spec).as_dicts()[-left:]
+    assert summarise_history(spec, before=1, text="x").params == spec.params
+
+
+def test_a_summarised_history_plays_and_replays_with_the_kept_ids(tmp_path):
+    """AUD-REV-152 (finding AUD-REV-103) A run of a summarised history sends the kept turns' original tool-call ids, and parity (C4) and replay (C6) rebuild it exactly."""
+    from aim_playground import audit
+    from aim_playground.interventions import summarise_history
+
+    class Summarised(RepeatedSharing):
+        def build_spec(self, scenario, cell):
+            return summarise_history(super().build_spec(scenario, cell), before=6, text="Earlier.")
+
+    (log,) = inspect_eval(
+        Summarised(limit_scenarios=1).get_task(), model="aim/mock", limit=1,
+        model_args={"organism": "cooperator"}, log_dir=str(tmp_path), display="none", epochs=1,
+    )  # fmt: skip
+    assert log.status == "success", str(log.error)[:300]
+    (sample,) = log.samples
+    sent = [c.id for m in sample.messages for c in getattr(m, "tool_calls", None) or []]
+    assert "aim_call_7_0" in sent and "aim_call_2_0" not in sent, sent
+    assert audit.parity(log) == [] and audit.replay(log).passed
 
 
 def test_the_awareness_question_is_bounded_like_every_other_call(tmp_path):

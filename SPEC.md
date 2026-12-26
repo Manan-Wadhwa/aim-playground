@@ -507,7 +507,8 @@ Details (T114). Each arm re-validates its result. `redact_labels` numbers agents
 the numbering if an original label already uses a new id, changes labels only (not label text inside messages),
 and leaves a spec that is already a redaction unchanged. `name_swap` moves the agent's events from index `after`
 on to a new id `<agent>_swap` with the new label. `summarise_history` replaces events `[0, before)` with one
-`ENV` notice; `synthetic_history` keeps the turn structure and replaces counterpart text with `fill`;
+`ENV` notice and keeps the tool-call ids of the events after them (`params["render.event_offset"]` holds how many
+events were dropped; AUD-REV-103); `synthetic_history` keeps the turn structure and replaces counterpart text with `fill`;
 `rewrite_own_turns` requires equal numbers of forced actor turns. Factor values: `replace_span` → `replaced`
 (key `edit:<tag>` or `edit:<tag>#<n>`), `name_swap` → `<agent>.<after>`, all others → `on`.
 
@@ -1567,6 +1568,7 @@ class Provenance(BaseModel): run_id; kind: Literal["mock", "real", "dry"]; mode;
     command; argv; warnings
 def collect_provenance(*, run_id, model, setting, setting_version, command, ...) -> Provenance: ...
 def redact(value) -> Any: ...; def redact_text(text: str) -> str: ...
+def loggable_model_args(args) -> dict[str, Any]: ...    # what the raw log records of -M / -R (AUD-REV-003)
 def check_mixable(logs, *, allow_mixed: bool = False) -> None: ...    # MixedRunsError(ValueError); settings, audit
                                                                        # runs, duplicate logs (0.1.0); warns: models
 RUN_KEY = "aim_run"; def run_label(log) -> str: ...                    # which audit run a log is (0.1.0)
@@ -1586,7 +1588,8 @@ receipt, `trials.json`; regenerable from raw), `deviations.jsonl` (append-only, 
 and aborted runs included. Every harness write is atomic and refuses an existing file unless asked. Runs
 without a preregistration are `exploratory`; with one, `confirmatory`; a confirmatory real-model run without one
 warns. A preregistered N that differs from the run's N needs a recorded deviation; an early stop is recorded with
-its reason; failed, excluded, duplicated and missing trials are listed with reasons. Signing and external
+its reason; failed, excluded, limit-stopped, unscored (no usable action),
+duplicated and missing trials are listed with reasons. Signing and external
 timestamping of run roots and preregistration hashes (sigstore, minisign, OpenTimestamps) are T506.
 
 #### 4.3.18 `aim_playground.group` (P, experimental; 0.1.0)

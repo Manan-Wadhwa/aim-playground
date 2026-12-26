@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 import tempfile
 from pathlib import Path
@@ -20,7 +21,7 @@ from inspect_ai.model import Model, ModelInfo, get_model, set_model_info
 
 from .. import _interrupt
 from ..group import MEMBER_VIEWS_KEY, GroupSpec
-from ..provenance import RUN_KEY
+from ..provenance import RUN_KEY, loggable_model_args
 from ..render import DecisionFormat, decision_format_of
 from ..scorers import choice
 from ..spec import EpisodeSpec
@@ -170,6 +171,35 @@ def register_local_model(model: Model) -> None:
         set_model_info(name, ModelInfo())
 
 
+def _loggable(model: Model) -> Model:
+    """`model` with credentials hidden in the arguments Inspect copies into the log.
+
+    The provider was built from the real arguments and keeps them; `Model.model_args` is only
+    the record of them. A model with nothing to hide is returned as it is, else a copy, so a
+    caller's own `Model` is never changed.
+    """
+    shown = loggable_model_args(model.model_args)
+    if shown == model.model_args:
+        return model
+    model = copy.copy(model)
+    model.model_args = shown
+    return model
+
+
+def _loggable_roles(roles: dict[str, Any]) -> dict[str, Any]:
+    """``model_roles`` with `_loggable` applied to every ready-made model."""
+
+    def one(bound: Any) -> Any:
+        return _loggable(bound) if isinstance(bound, Model) else bound
+
+    return {
+        role: [one(m) for m in bound]  # pyright: ignore[reportUnknownVariableType]
+        if isinstance(bound, list)
+        else one(bound)
+        for role, bound in roles.items()
+    }
+
+
 def run_task(
     task: Task,
     *,
@@ -182,7 +212,10 @@ def run_task(
     if isinstance(model, str):
         model = get_model(model, memoize=False, **(model_args or {}))
     register_local_model(model)
+    model = _loggable(model)
     kwargs: dict[str, Any] = {"display": "none", **eval_kwargs}
+    if kwargs.get("model_roles"):
+        kwargs["model_roles"] = _loggable_roles(kwargs["model_roles"])
     _interrupt.before_run(task.name)  # a stop Inspect absorbed in the previous run (AUD-GROUP-39)
     # The check is a separate call: on CPython 3.11 lines after an eval in the same frame are
     # not traced by coverage (commit 73291ed).

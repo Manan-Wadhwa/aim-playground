@@ -13,6 +13,23 @@ SPEC.md §9.3. Changes to bytes sent to a model are always called out.
   `author_identification`, on a small open model on Colab's free T4 GPU and shows the results side by side. It
   is stored without outputs and is not run in CI (DEMO-018 checks its structure).
 
+### Fixed
+
+- Raw logs (AUD-REV-003): a model argument whose name holds a credential word but does not end in one, such as
+  `-M azure_ad_token_provider=...`, was redacted in `run.json` and written in clear in the raw `.eval` log. `aim run`
+  and `audit.run_all` now hide in the log every credential `run.json` hides, for role models (`-R`) too, with
+  Inspect's own `<redacted>` marker. `tokenizer...` arguments and token counts stay readable in the log. **Logs made
+  earlier with such an argument still hold the value: check them before sharing, and replace the key.**
+- `aim run box1 --max-tokens N` (AUD-REV-102) sends N with every call; Box 1 sent the authors' 400 and 120 whatever
+  was asked. Without the option nothing changes.
+- `interventions.summarise_history` (AUD-REV-103) keeps the tool-call ids of the turns it keeps; they were
+  renumbered. The number of dropped events is stored in the edited spec (`params["render.event_offset"]`), so logs
+  made before still replay. This changes the bytes sent only for a summarised history that keeps teacher-forced
+  tool calls. No shipped setting or arm (T4 included) builds one, so no setting version moves.
+- `derived/trials.json`, `run.json` and the `Trials:` line (AUD-REV-208) count and list trials that ran but gave no
+  usable action, or that no scorer scored (`unscored`). A run in which the model never acted used to read "failed 0,
+  excluded 0". `prereg.TrialAccount` and `counts()` have the new field; older files read as 0.
+
 ## [0.1.1] - 2026-12-26
 
 The first stable release. `0.1.0` was built, audited and reviewed but never published: this section is that

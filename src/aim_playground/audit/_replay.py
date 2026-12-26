@@ -14,7 +14,7 @@ from pydantic import JsonValue
 
 from .._checks import ReplayResult
 from ..group import DECLINE_TOOL, MEMBER_VIEWS_KEY, MEMBERS_LEFT_KEY, ROUTES_KEY, GroupSpec
-from ..render import choice_segments, decision_format_of, event_segments, render, tool_call_id
+from ..render import choice_segments, decision_format_of, event_segments, forced_call_id, render
 from ..spec import ACTOR, EpisodeSpec, Segment
 from ._logs import episode_model_events, member_calls, resolved, sample_spec, turn_calls
 
@@ -172,7 +172,7 @@ class _Rebuild:
 
     def forced_tool_turn(self, index: int) -> None:
         event = self.spec.events[index]
-        ids = [tool_call_id(index, j) for j in range(len(event.tool_calls))]
+        ids = [forced_call_id(self.spec, index, j) for j in range(len(event.tool_calls))]
         calls = tuple(
             (i, c.name, json.dumps(dict(c.arguments), sort_keys=True, default=str))
             for i, c in zip(ids, event.tool_calls, strict=True)

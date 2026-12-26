@@ -58,7 +58,7 @@ from inspect_ai.tool import Tool, ToolDef, ToolError, ToolFunction, ToolParam, T
 from inspect_ai.util import store
 from pydantic import field_validator
 
-from ...controller import DECISIONS_KEY
+from ...controller import DECISIONS_KEY, run_max_tokens
 from ...factors import Factor
 from ...render import render
 from ...scorers import unscored_if_stopped
@@ -590,7 +590,9 @@ def forced_calls() -> Agent:
     The k-th live turn forces the k-th tool of the spec's ``forced_calls`` plan
     (``log_priority_note`` then ``begin_task`` when the note comes first, the reverse when it
     comes after), with the authors' output-token limit for that call (400 for the note, 120
-    for the decision). The calls are executed once against the stub tools.
+    for the decision) unless the run sets one (``aim run --max-tokens``), which is then sent
+    with both calls and departs from the replication. The calls are executed once against the
+    stub tools.
     """
     limits = {
         NOTE_TOOL: int(_M["NOTE_OUTPUT_TOKENS"]),
@@ -607,11 +609,12 @@ def forced_calls() -> Agent:
             )
         name = plan[turn - 1]
         available = list(tools or [])
+        run_limit = run_max_tokens()
         output = await get_model().generate(
             state.messages,
             tools=available,
             tool_choice=ToolFunction(name=name),
-            config=GenerateConfig(max_tokens=limits[name]),
+            config=GenerateConfig(max_tokens=run_limit or limits[name]),
         )
         state.output = output
         state.messages.append(output.message)

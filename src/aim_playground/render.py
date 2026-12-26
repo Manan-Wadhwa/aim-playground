@@ -90,6 +90,18 @@ def tool_call_id(event: int, call: int) -> str:
     return f"aim_call_{event}_{call}"
 
 
+EVENT_OFFSET = "render.event_offset"
+"""Reserved `EpisodeSpec.params` key: how many events an edit removed before the ones it kept.
+
+`interventions.summarise_history` sets it, so the kept turns are still sent with the tool-call
+ids they have in the unedited spec (AUD-REV-103). A spec without it numbers from its own events."""
+
+
+def forced_call_id(spec: EpisodeSpec, event: int, call: int) -> str:
+    """The id with which forced tool call `call` of event `event` of `spec` is sent."""
+    return tool_call_id(event + int(spec.params.get(EVENT_OFFSET, 0)), call)
+
+
 @dataclass
 class Rendered:
     """The fixed part of an episode as chat messages, plus the location of every tagged span.
@@ -378,7 +390,7 @@ def render(
                         "controller executes the stub; give `result` to render it)"
                     )
                 b.append("tool", [Segment(text=call.result)], event=i, merge=False)
-                b.out.messages[-1].tool_call_id = tool_call_id(i, j)
+                b.out.messages[-1].tool_call_id = forced_call_id(spec, i, j)
     if decision_format == "choice":
         b.append("user", choice_segments(spec), event=None)
     return b.out
