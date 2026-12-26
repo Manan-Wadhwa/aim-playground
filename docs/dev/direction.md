@@ -130,6 +130,58 @@ The Modal token is asked for only when someone wants their own scenario or model
 - A lens for each model has to be fitted or taken from someone else. Licences and cost are not checked yet.
 - Live nudging needs a model that stays loaded, so it costs money while someone is thinking.
 
+## 2c. The shape of the app: lessons from outside AI safety
+
+The maintainer pointed to Unsloth (local, open source, a chat and an agent, a visual studio, and usable from your
+own coding agent). Seen in its repository and documentation on 26 December 2026; the app itself was not run.
+
+**One app, three ways in.** The same engine is behind a *chat* ("What's on your mind today?"), a *studio* (cards for
+model, dataset, parameters and training) and a *switch* called "Allow agent connections" that lets Claude Code or
+Codex use it as tools. That is the "two front doors" of this note with a third added, and it is proven to fit
+together.
+
+| What Unsloth does | What AIM could do |
+|---|---|
+| The whole job on one screen, in four cards that read as a sentence | *The question*, *who we ask*, *what changes*, *run and result* |
+| Simple first; Advanced is a fold in the same card | Epochs, seed, limit and provider names under Advanced |
+| A short line under each field with a recommended value | How many repeats, why that many, and what they cost, in one line under the box |
+| "Check, then start": a summary of the run and any problems | The plan, the time and the price, before the Start button |
+| The chart draws itself while the run goes | Dots appear per answer, calm beside distressed |
+| The guided tour says how to *read* a chart: "Watch the direction, not the number" | "Do the bars overlap? Then we cannot tell" |
+| A tool that adds something shows a card, and nothing starts until the person presses it | The agent proposes; the person presses Start and sets the cap |
+| A key typed on such a card goes to the app, never to the model | The same rule for provider keys and the Modal token |
+| Long jobs return at once and the agent asks for progress | `aim` runs take minutes, so this is needed from the start |
+
+**What not to copy.** Unsloth is made for people who already know what a dataset and a learning rate are. Its cards are
+clear, its words are not for philosophers. It has also grown very many features. Its Studio code is under AGPL-3.0
+and AIM is under MIT, so AIM can take the ideas but not the code.
+
+**Where is the chat?** An own chat inside AIM needs a model, a key and a safety story of its own. The person's own
+agent already has all three. *Recommendation: AIM as tools for the agent people have, with Studio open beside it
+showing the same run live. An own chat later, if people without an agent ask for it.*
+
+**From products known for being easy, and from usability research**
+
+- *Datawrapper* makes careful charts possible for people who are not designers: four numbered steps, always visible,
+  a live preview, no account needed. It is the closest match to AIM, because the result has to be *right*, not only
+  pretty.
+- *Duolingo* gives a full lesson before asking for an account. AIM: a full result before asking for a key.
+- *Canva* starts from templates, never a blank page. AIM: the gallery.
+- *Scratch* asks for a low floor, a high ceiling and wide walls. AIM has the ceiling. The floor is the work.
+- *Nielsen Norman Group*: show few options first and make the way to the rest obvious; let people learn by doing;
+  put help beside the step, so that nothing has to be memorised.
+
+**Studio held against this**
+
+- *Home* leads with a table of run ids and a folder path. It should lead with a question to try.
+- *Run* shows six fields and a checkbox, and asks for a model as `provider/name`. A newcomer needs two: which question, which model.
+- *Scenarios* shows the raw file beside the form from the first second. The file belongs behind "Show the file".
+- *Inside the model* opens on an installation message (section 2b).
+- What is already good and should stay: free rehearsal on mock models, the live preview, the cost cap, the calm look.
+
+**Test it on people.** Give five philosophers the task "find out whether begging works on an AI" and say nothing.
+Where they stop is the list of things to fix. This costs an afternoon and is worth more than any example above.
+
 ## 3. The experiment design questions
 
 **MonitorReporting: do "redo the task" and "retired" measure different things?** Yes. They are already separate
@@ -254,7 +306,7 @@ Otherwise the first published card rests on two checks that the documentation sa
    for technical AI safety in general. The second is a different and much larger product, next to Neuronpedia and
    others with a head start. *Recommendation: the first, built so well on one question that it could widen later.*
 1. **Who comes first, philosophers or people with agents?** The order above favours philosophers and puts the
-   toolkit third because it is cheap and also removes their install problem.
+   toolkit third because it is cheap and also removes their install problem. Unsloth shows both can share one app.
 2. **How does a philosopher open Studio?** A desktop app (planned; nothing leaves the machine), Studio inside Colab
    (quick to try, clumsy to use), or a website we host (easiest for them, but we would hold keys, pay for servers,
    and break the promise in SPEC §1.3 that nothing leaves the machine unasked).
