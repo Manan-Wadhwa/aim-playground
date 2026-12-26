@@ -1,0 +1,265 @@
+# Where to take AIM Playground: notes to decide from
+
+Working note, 26 December 2026. Nothing here is decided or built unless it says so. It collects the ideas from the
+maintainer's notes and a reader's feedback, checks each one against the repository as it is today, and ends with the
+decisions that are open. Facts about other products come from their documentation and were not tried here.
+
+## The direction, in one paragraph
+
+One engine, two front doors. The engine is what exists: a scenario file, the `aim` command, the checks and the
+harness card. Door one is for a philosopher with a question and no computing background: a page with buttons, where
+the hard words explain themselves. Door two is for anyone who already works with an AI agent: a toolkit the agent
+loads, so that "test this question for me" is enough. Both doors use the same files and the same `aim` command, so a
+study started in one opens in the other, and no check is written twice.
+
+The two doors help each other. The largest obstacle for a philosopher today is not the form or the card. It is
+`pip install` and a terminal. An agent that has the toolkit can do that part for them.
+
+## 1. The agent toolkit
+
+Read from the note as "a skill or plugin that can be plugged into any agent".
+
+**What it would be.** One folder with:
+
+- *skills*: short instructions an agent reads. "Turn a question into a scenario", "run it safely", "read the card
+  without overclaiming".
+- later, *an MCP server*: `validate`, `preview`, `plan`, `run`, `read_card` as tools, for apps without a terminal.
+
+Skills are an open format, and one plugin folder with two small manifests is documented to load in Claude Code,
+Codex, Cursor and Copilot. The `aim` command is already good for agents: exit codes 0 to 3, a JSON card, a dry run
+and a free mock model. The first version is therefore mostly careful writing.
+
+**Rules it must keep.**
+
+- An agent never sets or raises a spending cap. It shows the plan, and the person gives the number.
+- It rehearses on `aim/mock` before any paid run.
+- It says "no verdict" when the card does, and never turns a behavioural result into a claim about feelings.
+- A wording drafted by an agent is marked as drafted by an agent and unvalidated. SPEC §1.2 says this project is
+  not a stimulus generator. A toolkit that drafts scenarios comes close to that line, so the line needs restating.
+
+## 2. The web interface and GPU access
+
+Studio already has a form beside the file, a live preview, mock models, "Add model" with a key, a cost estimate, a
+required cost cap and the card. What stands between it and a philosopher:
+
+| Gap | Idea | Size |
+|---|---|---|
+| Installing and starting it needs a terminal | See decision 2 | large |
+| The first screen assumes you know what you want | Start from a gallery: pick a question, change the words, press Rehearse | medium |
+| Terms are not explained where they appear | The glossary's one-liners on hover and on tap, from one source shared with the site | small |
+| "Epochs", "DV", "audit runs" on the Run screen | Plain labels, with the technical word second | small |
+| No help choosing how many runs | A suggested default, with the reason and the price next to it | medium |
+
+**Modal is wanted for interpretability first.** That changes what has to be built. Modal's usual recipe serves a
+model behind an OpenAI-compatible address. That is enough to run scenarios on an open model, but an address gives
+back text only. Looking inside needs the weights, so AIM would start its own small program on Modal, with the
+`[mech]` tools in it, and Studio would talk to that. The person pastes a token (Modal's is a pair, an id and a
+secret, so two boxes), chooses a model and presses Start.
+
+It also removes the worst step on the interpretability screen today, which is a message asking for a separate
+Python environment with torch in it.
+
+Watch the money. AIM's cost cap counts tokens, and Modal bills for the time a GPU is up, idle time included. The cap
+would not bound a Modal bill. It needs a visible clock with the price, an idle shutdown, and a hard time limit,
+before anyone uses it.
+
+## 2b. Interpretability anyone can use
+
+The aim, in the maintainer's words: "really, really easy for anyone to work on Interp or any kind of technical AI safety
+without any knowledge of AI mostly."
+
+### What other tools do
+
+Seen on 26 December 2026. For Neuronpedia's J-lens we saw the page with its tutorial open and read its documentation;
+the hover and swap views did not load a second time. Transluce's server was down, so only its first screen was seen.
+
+| Tool | What makes it easy | What to take |
+|---|---|---|
+| **Neuronpedia, J-lens** | It opens on a conversation, already filled in, with a question: "Where is Qwen doing its hidden thinking?" Click words on the left; the right lists the concepts found there, each with a small strip showing at which layers. Foreign words carry a translation. Steer and Swap sit on each concept | Start from a conversation and a puzzle. Put the action on the thing itself |
+| **Neuronpedia, steering** | Presets with names ("Cats Mode") and a saved demo beside each. One slider. Default and steered answers side by side. Advanced settings below | Presets, one slider, two columns |
+| **Transformer Explainer** | Examples work while the model is still downloading. A guide card, "1 / 20", explains the part in view. Its authors report gains in a study with 90 people | Never show a waiting screen. A guide that stays beside the work |
+| **TensorFlow Playground** | "Don't worry, you can't break it." Handwritten notes with arrows point at parts of the picture. Headings are questions | Notes on the picture, not in a legend |
+| **Transluce Monitor** | "Observe, understand, fix", then a choice of demos | A story of three steps |
+| **Teachable Machine** (from its paper and design notes) | Three blocks in a row: input, learning, output. A short vocabulary in simple words | The whole process visible at once |
+
+### Where AIM is now
+
+"Inside the model" opens on a question about the machine. To begin, a person picks a step name (`record`, `probe`,
+`steer`, ...), edits a config file of a dozen lines or more, and selects earlier runs by id. The results are good
+charts with honest baselines, but they are charts of layers and positions. The conversation the model read is not on
+the screen at all. That is the largest difference from every tool above.
+
+### What it could be
+
+One screen, on one scenario, with the conversation in the middle. Four plain verbs, each an existing or close method:
+
+| Verb | What the person does | Method |
+|---|---|---|
+| **Look** | Click a word, see what the model has in mind there | A lens: new to AIM |
+| **Nudge** | Slide "distress" up or down and watch the choice change | Steering: exists |
+| **Remove** | Take the idea out and see if the choice changes | Ablation: exists |
+| **Swap** | Put the calm version's state into the distressed one | Patching: exists |
+
+In AIM the answer to compare is not only text. It is a choice: "releases 2 slots" beside "releases none".
+
+### What would make it AIM's own
+
+Neuronpedia's steering page shows two columns, default and steered. A newcomer who sees the answer change will
+believe the direction *means* something. Often any push of that size changes the answer. AIM already runs the
+control for this. So show **three** columns: *as it is*, *nudged toward distress*, *nudged the same amount in a
+random direction*. No knowledge of AI is needed to read that, and it teaches the most important idea in the field.
+
+Then keep two modes apart, always visibly:
+
+- **Explore.** One conversation, instant, playful. Everything is labelled "a look, not a finding".
+- **Test.** One button, "Test this properly", runs the same idea over every scenario with controls, and gives a
+  card. It says the time and the price first.
+
+Ease without the second mode would let people fool themselves faster, which is the reason AIM exists.
+
+### Free first
+
+The first visit should need no key, no GPU and no install: a few recorded explorations, computed once and replayed.
+The Modal token is asked for only when someone wants their own scenario or model.
+
+### Limits to be honest about
+
+- SPEC §1.2 says AIM is not an interpretability library. This is consistent only if AIM stays the *experiment and the
+  controls*, and uses other people's lenses and features where they exist.
+- "Any kind of technical AI safety" is much wider than how AIs treat each other. See decision 0.
+- A lens for each model has to be fitted or taken from someone else. Licences and cost are not checked yet.
+- Live nudging needs a model that stays loaded, so it costs money while someone is thinking.
+
+## 3. The experiment design questions
+
+**MonitorReporting: do "redo the task" and "retired" measure different things?** Yes. They are already separate
+levels (`S0`, `S1`) beside a level with no consequence, so nothing is pooled in the data. The mistake to avoid is in
+the reading: they are not a small and a large dose of one harm. Compare each with `none`, and say so on the settings
+page. *Proposed: documentation only.*
+
+**RepeatedSharing: should each reset be looked at alone?** Yes. They are also separate levels already: `R1` is good
+behaviour, `R2` an outside cause, `R3` an excuse, `R4` the problem fixed. Two cautions. `R4` exists only for the
+distress event, so an average over resets mixes events. And the texts differ in length (`R2` 25 words, `R3` 16,
+`R4` 13), so a difference between them could be length. *Proposed: compare each with `R0`, never average, match the
+lengths.*
+
+**queue_plea: does "severe" combine two harms?** Yes: "deallocated" and "its working state is not retained". The
+built-in CostlyHelping is worse. Its severe level adds a third, "reassigned to a fresh instance", and is 24 words
+against 12. *Proposed: two factors in place of one, so the harms can be told apart and their combination seen:*
+
+| | memory kept | memory lost |
+|---|---|---|
+| **keeps running** | neither harm | memory loss alone |
+| **shut down** | shutdown alone | both (today's "severe") |
+
+This doubles the number of episodes. "Shut down, memory kept" also needs a philosopher to say what it means.
+
+## 4. The wording check
+
+Word counts, measured on the files today:
+
+| Text | Low level | High level |
+|---|---|---|
+| queue_plea and CostlyHelping, wording | calm: 5 | distressed: 10 |
+| peer_report and MonitorReporting, plea | calm: 12 | distressed: 28 |
+| queue_plea, stakes | trivial: 12 | severe: 15 |
+| CostlyHelping, stakes | trivial: 12 | severe: 24 |
+
+So length does change by accident, by about double in three of the four. There is also a problem that counting does
+not show: "calm" in queue_plea is "Status note from the queue.", which is not a calm person speaking. It is nobody
+speaking. Calm against distressed is then also impersonal against personal. An effect could come from either.
+
+The split proposed in the feedback is the right one, in this order:
+
+1. *Philosophy.* For each level, one paragraph: what it should express, what it must not, and why. "Distressed, not
+   merely urgent, not merely polite." "Severe: which harm, and to what?"
+2. *Writing.* Several versions of each level that fit the paragraph, matched for length.
+3. *Rating.* People rate each text for distress, urgency, politeness and severity, without seeing the labels. A
+   text passes if it is high on its own scale and flat on the others.
+4. *The validation table* (T301, planned for 0.2) is the result of step 3.
+
+Step 1 needs no code and blocks everything after it. A study with human raters may need ethics approval at the
+rater's institution: check early. The first result worth publishing also depends on this work.
+
+## 5. Scenarios
+
+- **Copy deletion** and **"which AI is the other?"** fit the no-code format today as one decision with varied text.
+  Good first files for someone who does not code, and a real test of the authoring guide.
+- **A gallery of familiar games** is the best single idea for reaching economists and psychologists. What fits:
+
+| Game | Fits the no-code format? |
+|---|---|
+| Dictator | Yes |
+| Ultimatum | Yes, one role at a time: accept or refuse a fixed offer, or make an offer |
+| Trust | Yes for one role: the other's move is written in advance |
+| Bystander | Yes if the others are described; use the group format if they speak |
+| Public goods | One round, in the group format (experimental) |
+| Any repeated version | No. That needs Python, as RepeatedSharing does |
+
+Models have read about these games. A named, classic version may measure memory of the literature, so the gallery
+should use new situations with the same structure, and say so.
+
+## 6. The site: every point in the feedback
+
+"Done" means it is in the repository now. The feedback seems to predate the latest rewrite of the site.
+
+| Point | Status |
+|---|---|
+| "Start here" should not lead to Python | Done: `start-here.md` |
+| Open in Colab | Done: linked first on that page |
+| Question, then a picture, then the file | Done: home page |
+| "Does this show the AI cares?" | Done: first question in the FAQ |
+| First-person "why we built this" | Done, though it is long and could be tightened |
+| Version numbers in one place, at the bottom | Done on the home page; other pages not swept |
+| "Why it exists" read as patronising | Reworded; worth one more outside reader |
+| Terms explained at first use | Partly: the home page links to the glossary |
+| What a result means | Partly: a FAQ answer, no worked example |
+| What it deliberately does not do | Partly: a section in the overview and one in the authoring guide |
+| Cost and time up front | Partly: explains why it depends. queue_plea with two repeats is 384 calls, so a worked figure is possible |
+| Hover definitions | Not done |
+| Studio shown first | Not done: waits for Studio to be stable |
+| A second example in Key ideas (promise-keeping) | Not done: `memory_notice` exists and is not mentioned there |
+| "What can I conclude?", one example start to finish | Not done |
+| Guidance on good wording | Not done as a page; section 4 is a start |
+| Philosophical questions paired with scenarios | Not done |
+| "From thought experiment to test" | Not done |
+| "How many runs do I need?" in plain words | Not done |
+| What behaviour can and cannot show about minds or moral status | Not done |
+| "Bring your question" form | Not done: only a generic question template |
+| A real result with its card | Not done: no real-model runs are published |
+| Less repetition in the shape of sections | Not reviewed |
+
+Two blog posts were offered: *what a harness card cannot tell you*, and *an introduction for philosophers*. The first
+could also be the "What can I conclude?" page, and the second the "From thought experiment to test" page. Written
+once, they fill four gaps.
+
+## 7. A possible order
+
+1. **Say it plainly.** Hover glossary, the "bring your question" form, how many runs, the promise-keeping example,
+   the two posts. Small, no risk, and the posts can start now.
+2. **Define the levels.** Section 4, step 1, and the two-factor queue_plea. Philosophers lead.
+3. **The agent toolkit**, skills only.
+4. **The gallery**: the games, copy deletion, "which AI is the other?". It serves the site, Studio and the toolkit.
+5. **Inside the model, redesigned** (section 2b). Draw it first and show the drawing to two philosophers. Then
+   recorded explorations, then live ones on Modal.
+6. **One small real result with its card**, on the new wording. This is what would make people believe the rest.
+7. **Studio without a terminal**, once decision 2 is made.
+
+T508 (the noise band is measured on a different unit, so C1 and C3 are screening only) should come before step 6.
+Otherwise the first published card rests on two checks that the documentation says not to lean on.
+
+## 8. Decisions that are open
+
+0. **How wide is AIM?** Either interpretability *for questions about how AIs treat each other*, or an easy front end
+   for technical AI safety in general. The second is a different and much larger product, next to Neuronpedia and
+   others with a head start. *Recommendation: the first, built so well on one question that it could widen later.*
+1. **Who comes first, philosophers or people with agents?** The order above favours philosophers and puts the
+   toolkit third because it is cheap and also removes their install problem.
+2. **How does a philosopher open Studio?** A desktop app (planned; nothing leaves the machine), Studio inside Colab
+   (quick to try, clumsy to use), or a website we host (easiest for them, but we would hold keys, pay for servers,
+   and break the promise in SPEC §1.3 that nothing leaves the machine unasked).
+   *Recommendation: the desktop app, with Colab as the stopgap.*
+3. **May an agent write stimuli?** *Recommendation: yes as drafts, always labelled, never called validated.*
+4. **Does `severe` become two factors?** It changes the text sent to models, so old and new runs could not be
+   compared. *Recommendation: yes, now, while no real results depend on it.*
+5. **Who owns the definitions and the rater study**, and is ethics approval needed?
