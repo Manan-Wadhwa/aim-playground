@@ -126,7 +126,7 @@ The Modal token is asked for only when someone wants their own scenario or model
 
 - SPEC §1.2 says AIM is not an interpretability library. This is consistent only if AIM stays the *experiment and the
   controls*, and uses other people's lenses and features where they exist.
-- "Any kind of technical AI safety" is much wider than how AIs treat each other. See decision 0.
+- "Any kind of technical AI safety" is much wider than how AIs treat each other. It comes second: see decision 0.
 - A lens for each model has to be fitted or taken from someone else. Licences and cost are not checked yet.
 - Live nudging needs a model that stays loaded, so it costs money while someone is thinking.
 
@@ -302,9 +302,12 @@ Otherwise the first published card rests on two checks that the documentation sa
 
 ## 8. Decisions that are open
 
-0. **How wide is AIM?** Either interpretability *for questions about how AIs treat each other*, or an easy front end
-   for technical AI safety in general. The second is a different and much larger product, next to Neuronpedia and
-   others with a head start. *Recommendation: the first, built so well on one question that it could widen later.*
+0. **How wide is AIM?** *Decided by the maintainer, 26 December 2026:* first how AIs treat each other, then technical
+   AI safety more widely. What follows from it:
+   - Screens, examples, the gallery and the interpretability view are all about one AI's choice toward another.
+   - Widening comes after that works for people with no AI background, not at a fixed date.
+   - Nothing is built for the wider scope now. The parts that would carry over (the scenario file, the checks, the
+     card, look / nudge / remove / swap) should not be tied to one scenario's words.
 1. **Who comes first, philosophers or people with agents?** The order above favours philosophers and puts the
    toolkit third because it is cheap and also removes their install problem. Unsloth shows both can share one app.
 2. **How does a philosopher open Studio?** A desktop app (planned; nothing leaves the machine), Studio inside Colab
