@@ -1,0 +1,6 @@
+# Fake keys in past commits (test fixtures, never real). Later commits mark them with "aimtest", which .gitleaks.toml allows.
+93db69201010fa2091c541f3301e5874f014138f:tests/studio/test_studio_remote.py:generic-api-key:77
+93db69201010fa2091c541f3301e5874f014138f:tests/studio/test_studio_remote.py:generic-api-key:82
+93db69201010fa2091c541f3301e5874f014138f:tests/studio/test_studio_remote.py:generic-api-key:86
+93db69201010fa2091c541f3301e5874f014138f:tests/studio/test_studio_remote.py:generic-api-key:123
+aeb90a05a79499050e6ad6f9705f15601a53738a:tests/studio/test_studio_api.py:generic-api-key:1182
