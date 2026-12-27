@@ -17,6 +17,8 @@ The two doors help each other. The largest obstacle for a philosopher today is n
 
 ## The plan as talked through, 27 December 2026
 
+A first study is drafted on paper in [distress-or-need.md](distress-or-need.md), for the philosophers to criticise.
+
 Planning only. The first list is what the maintainer said. The second is a proposal that has not been agreed.
 
 **Said by the maintainer**
