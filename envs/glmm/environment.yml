@@ -29,9 +29,11 @@ dependencies:
   - rpy2>=3.5
   - polars>=1
   - pyarrow>=14
-  - great-tables
-  - formulae
   - joblib
   - scikit-learn
   - scipy
   - pymer4=0.9.3
+  # Not on conda-forge under these names (the 26-27 Dec nightly could not solve great-tables): from PyPI
+  - pip:
+      - great-tables
+      - formulae

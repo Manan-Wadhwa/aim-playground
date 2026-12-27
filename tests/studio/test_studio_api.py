@@ -1180,7 +1180,9 @@ def test_a_named_key_variable_that_is_not_set_is_no_key(monkeypatch):
     assert entry["key"]["present"] is False and entry["key"]["source"].endswith("(not set)")
     monkeypatch.setenv("DEMO_GATEWAY_KEY", "sk-test-not-a-real-key-0000")
     assert registry.public()[0]["key"]["present"] is True
-    registry.add({"provider": "anthropic", "name": "claude-x", "api_key": "sk-aimtest-abcdefgh1234"})
+    registry.add(
+        {"provider": "anthropic", "name": "claude-x", "api_key": "sk-aimtest-abcdefgh1234"}
+    )
     pasted = next(m for m in registry.public() if m["provider"] == "anthropic")["key"]
     assert pasted["present"] is True and pasted["ends_in"] == "1234"
 
