@@ -184,8 +184,11 @@ def scope() -> Generator[None, None, None]:
     finally:
         _active, _requested = False, None
         release_worker_threads()
+        late = _late_message is not None
         for number, handler in previous.items():
-            signal.signal(number, handler)
+            # With the late handlers due, go straight to them: restoring the default first left
+            # a gap in which SIGTERM ended the process with no message (exit -15).
+            signal.signal(number, _late if late and handler is not signal.SIG_IGN else handler)
         current = signal.getsignal(signal.SIGINT)
         if previous_int is signal.SIG_IGN or getattr(current, "aim_tracked", False):
             signal.signal(
