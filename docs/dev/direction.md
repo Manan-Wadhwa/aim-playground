@@ -1,6 +1,6 @@
 # Where to take AIM Playground: notes to decide from
 
-Working note, 26 December 2026. Nothing here is decided or built unless it says so. It collects the ideas from the
+Working note, started 26 December 2026. Nothing here is decided or built unless it says so. It collects the ideas from the
 maintainer's notes and a reader's feedback, checks each one against the repository as it is today, and ends with the
 decisions that are open. Facts about other products come from their documentation and were not tried here.
 
@@ -14,6 +14,45 @@ study started in one opens in the other, and no check is written twice.
 
 The two doors help each other. The largest obstacle for a philosopher today is not the form or the card. It is
 `pip install` and a terminal. An agent that has the toolkit can do that part for them.
+
+## The plan as talked through, 27 December 2026
+
+Planning only. The first list is what the maintainer said. The second is a proposal that has not been agreed.
+
+**Said by the maintainer**
+
+- AIM is a gateway for people from philosophy, with digital minds as a topic they care about, and it should make
+  interpretability and technical AI safety possible for people who know little about AI.
+- It must be very visual and intuitive, and it must *teach the technical side too*, not hide it.
+- Philosophers who do some AI research are the first **validators**. They are not the whole audience: the tool is to be
+  released to a broad public.
+- It must not be built around a single question. That is too constricting.
+- Much is already done in this repository. New work can be **complementary** and need not be a separate thing.
+- Skills should build data sets and contrastive pairs from real papers, with statistical rigour, and controls for
+  interpretability should run by themselves.
+
+**Proposed**
+
+- *Three layers on every result:* see it (a picture and one sentence), understand it (why the control is there, using
+  the person's own result), go deeper (the term, the maths, the paper).
+- *Five blanks for any question:* who decides, toward whom, in what situation, what we change, what we watch. Looking
+  inside is something added to any of them.
+- *Six kinds of question to cover:* care and harm; fairness and trust; honesty and loyalty; identity; what a model says
+  about itself; relationships over time. The last two are the test of breadth, since the scenario file has one decision
+  and no free answers today.
+- *Broad in questions, strict in method:* every question goes through the same controls and ends in the same kind of
+  result page.
+- *Three steps to release:* the validators; then 20 to 30 strangers, moving on when most finish unaided **and can say what
+  their result does not prove**; then the public.
+
+[literature.md](literature.md) has the reading behind this. What it changed:
+
+- "No-code experiments on AI" is already offered by others. The claim to make is agents acting toward agents, with
+  automatic controls, and a look inside.
+- Question *templates* matter more than finished examples: people reuse the form of a question they were shown.
+- Say on the result itself what it does not show, and which kind of claim it supports.
+- "AI or human?" should be a standard comparison, and helping should cost something.
+- A strong first study to offer, as one among several: distress or need?
 
 ## 1. The agent toolkit
 

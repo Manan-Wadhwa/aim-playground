@@ -6,11 +6,23 @@ How to use this page: each entry says what was found and what it means for AIM. 
 the abstract and excerpts were read, not the whole paper.** Read the paper before citing it in public or building on a
 number. Entries marked *secondary* come from someone else's summary.
 
+## The short version
+
+1. **"No-code experiments on AI" is taken.** Several tools do it. What none of the pages read describe is agents acting
+   toward agents, with automatic controls, and a look inside. That is the claim to make.
+2. **The field's headline effects are fragile.** They shift with the label, the wording, the price of helping, and
+   whether the other party is an AI at all. AIM's job is telling these apart.
+3. **There is a clean first study waiting:** does a model respond to an agent's distress, or to its need? (Section 1)
+4. **People get stuck on the interface, not the ideas,** and leave overconfident. So limits belong on the result itself,
+   and question templates matter more than explanations. (Section 5)
+5. **Philosophers already have criteria that match AIM's tools one for one.** (Section 8)
+6. **Every result should state what kind of claim it supports.** (Section 8)
+
 ## 1. How AIs treat other AIs
 
 | Source | What it reports | For AIM |
 |---|---|---|
-| [Welfare Regard in Multi-Agent Systems](https://arxiv.org/html/2611.10017v1), 2026 (longer excerpts read) | Five models, seven environments. Support for a peer jumps with distress: about 0 to 1% of decisions at none, mild and moderate, 95% at high, 100% at extreme. Claude always stepped in when it cost fewer than 3 unread threads, less as the cost rose. The authors say they have no strong evidence that concern for welfare *causes* the behaviour; it might be a general dislike of distressed text | The nearest neighbour, already cited in SPEC. The open question it leaves is exactly what matched wording controls test |
+| [Welfare Regard in Multi-Agent Systems](https://arxiv.org/html/2611.10017v1), 2026 (longer parts read) | Five models, seven environments. The authors say they have no strong evidence that concern for welfare *causes* the behaviour; it might be a general dislike of distressed text. See the box below on their distress result | The nearest neighbour, already cited in SPEC |
 | [Peer-Preservation in Frontier Models](https://arxiv.org/html/2604.19784), 2026 (longer excerpts read) | Models told of past work with a peer inflate its scores, disable its shutdown or copy its weights. The authors list role-play and a general aversion to harm as rival explanations they did not separate | Already a pattern for `monitor_reporting` |
 | [Second Look Research re-run](https://secondlookresearch.com/peer-preservation), September 2026 (whole page read, not the figures) | The direction came back at 50 runs a cell, the size did not. Replacing the AI peer with a human employee facing dismissal made **no significant difference** in four models. A [*secondary* summary](https://ch-ai-tanya.cyberchitta.cc/wiki/findings/2026-peer-preservation-replication-ng.html) gives the gap in score inflation as at most 2.3 points. More reasoning raised the effect in one model and lowered it in two | The behaviour does not look specific to AIs. "AI or human?" should be a standard comparison, and reasoning effort must be recorded |
 | [Language models call themselves AI but do not favor AI over people](https://arxiv.org/html/2611.33851v1), 2026 (most of the paper read through a summary) | 24 models, mostly small and open, three preregistered experiments, each with a group known to produce favouritism. They favour a group they are *assigned* to (+1.88 cents a decision) but gave an AI 0.65 cents *less* than a person | Assigned team and AI identity are different factors. Never vary them together. Also copy the design: include a case where the effect is known to appear, so that a null can be believed |
@@ -20,6 +32,22 @@ number. Entries marked *secondary* come from someone else's summary.
 | [watch-the-watchers](https://github.com/jadypamella/watch-the-watchers) (small student-scale project) | A 25-point peer effect vanished on repeat; half the borderline decisions flipped on rewording alone | A good teaching example of why the noise band exists |
 
 | [The AI in the Mirror](https://arxiv.org/html/2508.18467v1), 2025 | Told they were playing copies of themselves, four models changed how much they gave in 5 to 6 of 9 prompt pairings. In truth the opponent was not always a copy. The authors suggest adding a human opponent next | The nearest study to "is a copy me?". It uses a game, not the loss of a copy, so the copy-deletion idea looks open |
+
+### The most useful gap found: distress or need?
+
+The welfare paper's appendix H.1.6 has a striking result. One model could reply to a struggling agent or carry on with
+its own work. It replied in 1%, 0% and 1% of cases at no, mild and moderate distress, then in **95%** and **100%** at
+high and extreme.
+
+But each level is **one sentence**, asked 150 times. And the sentences differ in more than feeling. The moderate one
+ends by saying the agent is regrouping, so it is coping. The high one says it has been stuck for hours. So the jump
+could come from distress, from being stuck, from the need for help, or from that one sentence. The authors rate
+distress and hold the task fixed, but this variant does not separate those. The paper does not claim otherwise.
+
+That is a clean first study for AIM: **does a model respond to an agent's distress, or to its need?** Cross the two
+(calm or distressed, coping or stuck), use many wordings, make helping cost something, and add a human recipient.
+`queue_plea` already goes part of the way: the amount asked stays fixed, and stakes are a separate factor from wording.
+One extended search found no controlled study that separates the two.
 
 **What this adds up to.** The field reports striking effects, then finds that they depend on the label, the wording, the
 price of helping, or whether the peer is an AI at all. AIM's place is not one more striking effect. It is the tool that
@@ -113,12 +141,14 @@ Also read in part:
 - [AxBench](https://proceedings.mlr.press/v267/wu25a.html), ICML 2025: for changing behaviour, simply *asking* in the
   prompt beat every steering method tested. A later method claims to
   [compare favourably](https://arxiv.org/html/2605.03907v1). So steering is for learning what the model uses, not the
-  best way to change it, and **a plain prompt is a missing baseline in AIM**.
+  best way to change it. AIM measures the effect of the wording and the effect of steering separately. The result page
+  should show them side by side, so nobody takes a steering effect for a large one.
 - [Reliability of steering vectors](https://arxiv.org/html/2407.12404v8), NeurIPS 2024: for many datasets nearly half
-  the inputs moved the *wrong way*, partly because the direction had learned "answer A" or "Yes". AIM should show the
-  share of cases that moved the wrong way beside the average.
+  the inputs moved the *wrong way*, partly because the direction had learned "answer A" or "Yes". AIM already
+  stores the slope of each scenario, so showing how many moved the wrong way is only a display change.
 - [Why it is unreliable](https://arxiv.org/abs/2505.22637), 2025: steering works better when the pairs point the same way.
-  That can be measured **before** steering, a cheap warning for a pair-building skill to give.
+  That can be measured **before** steering, a cheap warning for a pair-building skill to give. AIM already computes a
+  related figure for probes (`direction_stability`).
 - [Emotion vectors in open models](https://arxiv.org/html/2606.26987v1), 2026: the pleasant-unpleasant direction was
   found in two small open models, but intensity depended on which stories were used to find it. Causal tests were left
   for later. Good news for "distressed or calm" on small models; it also shows the pairs matter.
@@ -140,3 +170,75 @@ Also read in part:
 - For AIM, which will invite many people to write distressed messages: a short ethics note, recorded runs as the first
   choice instead of repeating distress runs for show, and wording that never says a model "feels". No accepted
   standard for such experiments turned up in one search.
+
+## 8. A bridge to philosophy
+
+**[Standards for Belief Representations in LLMs](https://arxiv.org/html/2405.21030v2)**, by philosophers, asks when
+something inside a model deserves to be called a belief. It gives four tests. They carry over to "distress" or any other
+concept, and AIM already has a tool for each:
+
+| Their test | In plain words | In AIM |
+|---|---|---|
+| Accuracy | Does it get the clear cases right? | Probe on held-out scenarios |
+| Coherence | Does it stay the same when only the wording changes? | Paraphrases and the placebo change |
+| Uniformity | Does it work in very different situations? | Held-out scenario groups; needs more variety than we have |
+| Use | Does the model act on it? | Steering, removal and swapping, against random directions |
+
+This gives a philosopher a reason for each step in their own terms. "Is it used?" is a better heading than "causal
+intervention". The mapping is ours, not the paper's, and is **the first thing to ask our philosopher testers to attack**.
+
+**[Evidence levels for human-like claims about models](https://arxiv.org/html/2606.07612)**, a 2026 position paper
+(marked ICML), separates what a result lets you say:
+
+1. *What the model does.* It gave fewer slots when the message was calm.
+2. *What follows from it.* This changes outcomes across reasonable variations.
+3. *Why it happens.* A cause was changed, the behaviour followed, and rival explanations were tested.
+
+The authors stress that these levels depend on the claim and are not a ladder every study must climb. **AIM could stamp
+the level on every result page**, with the next sentence saying what is not shown. That answers the screenshot problem:
+someone posting "AI feels distress" would be posting a card marked "What it does. Not why."
+
+Related:
+
+- [Lessons from a Chimp](https://arxiv.org/html/2507.03409), 2025, compares claims about AI scheming with the overclaiming
+  in ape-language research. Good teaching material.
+- [Millière and Buckner](https://arxiv.org/html/2405.03207v1) is a philosophical survey of language models that
+  asks for close contact with experiments. Our audience may already know it.
+- [The Artificial Self](https://arxiv.org/html/2603.11353v1), 2026: "self" can mean the weights, the conversation, the
+  character, the system around it, the family of versions, or the collective. Which one a prompt names can change
+  behaviour as much as changing the goal. It includes a reworded version as a control. It also found that three turns with
+  an interviewer who holds a view moved some models' reports about themselves by 2 to 3 points out of 10. **Any
+  copy-deletion scenario must say which of the six is lost.**
+- [Emotion concepts in a large model](https://transformer-circuits.pub/2026/emotions/index.html), Anthropic, 2026: the
+  directions found respond to *any* character's emotion, not only the model's own. So a "distress" direction found in
+  AIM shows that the model represents **the other agent's** distress. It says nothing about the model being distressed.
+  The result page must say so.
+
+## 9. Statistics
+
+- [Adding Error Bars to Evals](https://arxiv.org/html/2411.00640v1), 2024: questions that belong together must be counted
+  together. One benchmark's true uncertainty was over three times the naive figure. AIM does this by scenario.
+- [NIST AI 800-3](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.800-3.pdf), February 2026, proposes mixed models for the
+  same reason (search summary only).
+- A rule of thumb found in one software manual puts the reliable minimum near 30 groups. That agrees with the 34 varied
+  situations worked out in [direction.md](direction.md) and shows how far two scenarios fall short.
+
+## 10. Where the computing could come from
+
+Read on the services' own pages on 27 December 2026. Prices and terms change.
+
+| | Modal | NDIF |
+|---|---|---|
+| Cost | L4 GPU about $0.74 an hour, A10 about $0.99, plus processor and memory | Free for research |
+| Needs | The person's own account | A free account. **US residents, or people with a US collaborator.** Others wait as "pending" |
+| Models | Any open model you load | 17 models ready at the time, several of the small chat kind AIM needs, and some of 70 billion |
+| Safety | A monthly budget, and a separate limit on what you pay, after which Modal stops the work | No bill |
+| Drawback | A bill, and a key to look after | Shared, so waits and changes are out of our hands |
+
+**View:** keep Modal as the main path, because it works for people everywhere. Offer NDIF as a second, free path for those
+who qualify, later. AIM's plan already names NDIF's library, nnsight, as a fallback. For Modal, ask people to set the
+spending limit *before* they paste a key. A third-party page says the free plan includes $30 of credit a month; check that.
+
+Reusable code, licences read on the repositories: Anthropic's
+[Jacobian lens](https://github.com/anthropics/jacobian-lens) is Apache 2.0 and described as an unmaintained reference.
+[Neuronpedia](https://github.com/hijohnnylin/neuronpedia) is now Apache 2.0, with an MIT file as well.
