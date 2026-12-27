@@ -74,16 +74,16 @@ def test_add_a_remote_gpu_server(studio):
     assert again.status_code == 201 and again.json()["added"]["key"]["ends_in"] == KEY[-4:]
     far = studio.client.post("/api/models/added", json={
         "provider": "remote", "name": SERVED, "service": "colab",
-        "base_url": "https://abc.example.com", "api_key": "second-key-0123456789"})  # fmt: skip
+        "base_url": "https://abc.example.com", "api_key": "aimtest-second-key-0123456789"})  # fmt: skip
     assert far.status_code == 201, far.text
     assert far.json()["added"]["model"] == f"openai-api/remote-colab/{SERVED}"
     env, secrets = studio.config.registry.run_env(f"openai-api/remote-colab/{SERVED}")
     assert env == {"REMOTE_COLAB_BASE_URL": "https://abc.example.com/v1",
-                   "REMOTE_COLAB_API_KEY": "second-key-0123456789"}  # fmt: skip
+                   "REMOTE_COLAB_API_KEY": "aimtest-second-key-0123456789"}  # fmt: skip
     # plain http to another machine is allowed with a key, with a warning in plain words
     lan = studio.client.post("/api/models/added", json={
         "provider": "remote", "name": "m", "service": "lan", "base_url": "http://192.168.1.20:8000",
-        "api_key": "third-key-0123456789"})  # fmt: skip
+        "api_key": "aimtest-third-key-0123456789"})  # fmt: skip
     assert lan.status_code == 201 and "unencrypted" in lan.json()["added"]["note"]
     # a server on this computer needs no key: nothing secret goes to the run
     studio.client.delete("/api/models/added", params={"model": MODEL})
@@ -120,7 +120,7 @@ def test_remote_server_models_and_test_connection(studio):
         assert first.json()["asked"] == SERVED  # no name given: the first served model
         for body, why in (
             ({"base_url": address}, "wants an API key"),
-            ({"base_url": address, "api_key": "wrong-key-0123456789"}, "refused the key"),
+            ({"base_url": address, "api_key": "aimtest-wrong-key-0123456789"}, "refused the key"),
             (
                 {"base_url": address, "api_key": KEY, "name": "nope/model"},
                 "does not serve nope/model",
