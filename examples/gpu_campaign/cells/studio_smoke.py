@@ -16,6 +16,7 @@ import argparse
 import json
 import re
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -152,12 +153,22 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if "failed" in notes else 0
 
 
+def _listening(base: str) -> bool:
+    """Whether the server at ``http://host:port`` accepts a connection yet."""
+    host, _, port = base.removeprefix("http://").rpartition(":")
+    try:
+        with socket.create_connection((host, int(port)), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def session_link(server: subprocess.Popen[str], log: Path) -> tuple[str, str]:
     """The base URL and the session token from the link `aim studio` prints."""
     deadline = time.time() + 120
     while time.time() < deadline:
         match = LINK.search(log.read_text(encoding="utf-8", errors="replace"))
-        if match:
+        if match and _listening(match[1]):  # the link can be printed before the port accepts
             return match[1], match[2]
         if server.poll() is not None:
             text = log.read_text(encoding="utf-8", errors="replace")[-600:]
