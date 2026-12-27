@@ -17,6 +17,7 @@ number. Entries marked *secondary* come from someone else's summary.
    and question templates matter more than explanations. (Section 5)
 5. **Philosophers already have criteria that match AIM's tools one for one.** (Section 8)
 6. **Every result should state what kind of claim it supports.** (Section 8)
+7. **Random directions alone are too weak a control for steering.** Unrelated subjects can move behaviour too. (Section 6)
 
 ## 1. How AIs treat other AIs
 
@@ -82,6 +83,12 @@ This is the natural form for the digital minds topic.
 - [156 human experiments replicated on models](https://www.nature.com/articles/s43588-025-00840-7), 2025: where the
   human study found nothing, models gave a significant result 68 to 83% of the time. **A significant result from a model
   is cheap.** This is the strongest argument for automatic nulls.
+
+- **The classic name for distress-or-need.** [Dafoe, Zhang and Caughey](https://www.rochester.edu/college/psc/polmeth/papers/confounding.pdf),
+  2015 draft: changing one detail of a story changes what readers believe about the rest. Calling a country a democracy
+  also made it seem richer and more European. Random assignment does not fix this. Their remedies: ask readers about things
+  that *should not* have changed, state those details outright, or give a chance reason for the difference. **All three fit
+  the rater step** in [direction.md](direction.md), and any social scientist will recognise the argument.
 
 ## 4. Tools near AIM
 
@@ -154,6 +161,19 @@ Also read in part:
   for later. Good news for "distressed or calm" on small models; it also shows the pairs matter.
 - [Steering against test awareness](https://arxiv.org/html/2510.20487), ICLR 2026: used 24 random directions as its null,
   close to our 19 or more.
+- **Random directions are not a strong enough control.**
+  [Three negative results](https://arxiv.org/html/2606.30449v1), 2026, compared emotion directions with a random one *and*
+  with directions for cats, weather, sports and geography, made in the same way. Some of the unrelated ones also moved how
+  often a model blackmailed. "Desperate" still came out highest in one setting. The authors conclude that a random-only
+  control is not enough for a claim about emotion. **AIM uses random directions only, so this is a real gap.** Add
+  directions made from unrelated subjects by the same method.
+- [Altruism inside a model](https://arxiv.org/html/2604.19260), 2026: one 8-billion model, pairs differing in a single
+  word (generous or selfish), internal features changed, and giving in a money game moved. It tested the features in other
+  situations and used a task that should not move as a placebo. Close to AIM's method, though not about AI recipients.
+- [Emotion directions in small models](https://arxiv.org/html/2604.04064v1), 2026: found and steered in models up to 3
+  billion, which suggests cheap hardware can do for teaching. Some models collapsed into repetition or nonsense when
+  pushed, so **side damage must be checked at every strength**. In The Pain Axis, half the strength moved nothing and one and a
+  half times reversed with button order. The useful range is narrow.
 - [Theory of the J-lens](https://arxiv.org/html/2610.31955v1), 2026: it prefers directions that grow and stay steady
   across positions, so it can miss others. A word it shows is evidence; a word it does not show is not evidence of
   absence. Tested on toy models only.
@@ -209,10 +229,13 @@ Related:
   behaviour as much as changing the goal. It includes a reworded version as a control. It also found that three turns with
   an interviewer who holds a view moved some models' reports about themselves by 2 to 3 points out of 10. **Any
   copy-deletion scenario must say which of the six is lost.**
-- [Emotion concepts in a large model](https://transformer-circuits.pub/2026/emotions/index.html), Anthropic, 2026: the
-  directions found respond to *any* character's emotion, not only the model's own. So a "distress" direction found in
-  AIM shows that the model represents **the other agent's** distress. It says nothing about the model being distressed.
-  The result page must say so.
+- **Whose distress is it?** Three papers, and they do not settle it.
+  [Emotion concepts in a large model](https://transformer-circuits.pub/2026/emotions/index.html), Anthropic, 2026, found
+  directions that respond to *any* character's emotion, and says it cannot rule out ones specific to the model.
+  [The Pain Axis](https://arxiv.org/html/2609.16247v2), 2026, reports a direction in 25 open models that responds to harm
+  aimed at the model and not to suffering seen in the user. Its authors say it may still be role-play and that they have
+  not shown any experience. **For AIM:** a direction built from another agent's messages is, at most, about how the model
+  represents *that agent*. The result page must say so, and must not say the model is distressed.
 
 ## 9. Statistics
 
@@ -242,3 +265,10 @@ spending limit *before* they paste a key. A third-party page says the free plan 
 Reusable code, licences read on the repositories: Anthropic's
 [Jacobian lens](https://github.com/anthropics/jacobian-lens) is Apache 2.0 and described as an unmaintained reference.
 [Neuronpedia](https://github.com/hijohnnylin/neuronpedia) is now Apache 2.0, with an MIT file as well.
+
+## 11. What was not covered
+
+- Few papers were read whole. Most of the 2026 ones are preprints that nobody has reviewed.
+- Search leans toward English and recent work. Older philosophy of mind and human-subject ethics were barely touched.
+- No numbers from other papers were recomputed, and none of the tools in section 4 were installed.
+- "Nobody does this" claims rest on a few searches. Check again before saying it in public.
