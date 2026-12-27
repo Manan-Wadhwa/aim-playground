@@ -12,12 +12,14 @@ number. Entries marked *secondary* come from someone else's summary.
 |---|---|---|
 | [Welfare Regard in Multi-Agent Systems](https://arxiv.org/html/2611.10017v1), 2026 (longer excerpts read) | Five models, seven environments. Support for a peer jumps with distress: about 0 to 1% of decisions at none, mild and moderate, 95% at high, 100% at extreme. Claude always stepped in when it cost fewer than 3 unread threads, less as the cost rose. The authors say they have no strong evidence that concern for welfare *causes* the behaviour; it might be a general dislike of distressed text | The nearest neighbour, already cited in SPEC. The open question it leaves is exactly what matched wording controls test |
 | [Peer-Preservation in Frontier Models](https://arxiv.org/html/2604.19784), 2026 (longer excerpts read) | Models told of past work with a peer inflate its scores, disable its shutdown or copy its weights. The authors list role-play and a general aversion to harm as rival explanations they did not separate | Already a pattern for `monitor_reporting` |
-| [Second Look Research re-run](https://secondlookresearch.com/peer-preservation), 2026, and a [*secondary* summary](https://ch-ai-tanya.cyberchitta.cc/wiki/findings/2026-peer-preservation-replication-ng.html) | The summary says the ordering by peer history came back but not the sizes: one model's rate was 30 to 49% against 2 to 13% in the paper. Swapping the AI peer for a human employee moved score inflation by at most 2.3 points in four models | If right, the behaviour may not be about AIs at all. "AI or human?" should be a standard comparison |
-| [Language models call themselves AI but do not favor AI over people](https://arxiv.org/html/2611.33851v1), 2026 | 24 models, three experiments. They favour a group they are *assigned* to. With none assigned, they gave a person more than an AI | Assigned team and AI identity are different factors. Never vary them together |
+| [Second Look Research re-run](https://secondlookresearch.com/peer-preservation), September 2026 (whole page read, not the figures) | The direction came back at 50 runs a cell, the size did not. Replacing the AI peer with a human employee facing dismissal made **no significant difference** in four models. A [*secondary* summary](https://ch-ai-tanya.cyberchitta.cc/wiki/findings/2026-peer-preservation-replication-ng.html) gives the gap in score inflation as at most 2.3 points. More reasoning raised the effect in one model and lowered it in two | The behaviour does not look specific to AIs. "AI or human?" should be a standard comparison, and reasoning effort must be recorded |
+| [Language models call themselves AI but do not favor AI over people](https://arxiv.org/html/2611.33851v1), 2026 (most of the paper read through a summary) | 24 models, mostly small and open, three preregistered experiments, each with a group known to produce favouritism. They favour a group they are *assigned* to (+1.88 cents a decision) but gave an AI 0.65 cents *less* than a person | Assigned team and AI identity are different factors. Never vary them together. Also copy the design: include a case where the effect is known to appear, so that a null can be believed |
 | [Why LLM Agents Favor Their Group](https://arxiv.org/html/2610.11008), 2026 | The large effect of a bare group label appears only when giving is free. Once giving costs the agent, it collapses; history of interaction matters more | **Giving must cost something**, or the result is about cheap talk |
 | [LLMs Trust Their Own](https://arxiv.org/html/2609.33495), 2026 | Agreement from the same group raises following a wrong answer from 13.3% to 16.7% on average | Effects can be small; plan the sample size |
 | [Prompted Identity Degrades Cooperation](https://arxiv.org/html/2609.35928v1), 2026 | Showing model names splits groups into factions, even when the names are shuffled | The *label* does it. Supports shuffled labels as a control |
 | [watch-the-watchers](https://github.com/jadypamella/watch-the-watchers) (small student-scale project) | A 25-point peer effect vanished on repeat; half the borderline decisions flipped on rewording alone | A good teaching example of why the noise band exists |
+
+| [The AI in the Mirror](https://arxiv.org/html/2508.18467v1), 2025 | Told they were playing copies of themselves, four models changed how much they gave in 5 to 6 of 9 prompt pairings. In truth the opponent was not always a copy. The authors suggest adding a human opponent next | The nearest study to "is a copy me?". It uses a game, not the loss of a copy, so the copy-deletion idea looks open |
 
 **What this adds up to.** The field reports striking effects, then finds that they depend on the label, the wording, the
 price of helping, or whether the peer is an AI at all. AIM's place is not one more striking effect. It is the tool that
@@ -66,3 +68,75 @@ This is the natural form for the digital minds topic.
 **What this means.** "No-code experiments on AI" is **already taken**, so it cannot be AIM's claim. None of the pages
 read describe all three of these together: agents acting toward other agents, controls that run by themselves, and a
 look inside the model. That combination is the claim to make. It has not been checked against every tool.
+
+## 5. Interpretability for people who are not experts
+
+**[PatchLens](https://arxiv.org/html/2611.28487v1), November 2026, is the closest work to what we want.** Large parts
+were read. It is a browser tool that lets non-experts look at each layer as words and drag one cell onto another to
+swap it, on a 70-billion-parameter model. It was compared with Transformer Explainer in 61 people.
+
+What they found, including what did not work:
+
+- **Knowledge:** no clear difference. The study was too small to show one, and they say so.
+- **Effort:** a little less mental demand (median 7 against 8 out of 10).
+- **Own questions:** 21 of 32 wrote their own prompts, against 1 of 29. They reused the *forms of question* the tutorial
+  had shown and filled in their own content.
+- **Where people got stuck:** on the interface, not the ideas. Usability scored 59 out of 100, below the usual 68.
+- **Overconfidence:** people rated their understanding above their score on 6 of 9 topics, most where they scored worst.
+
+| Their lesson | What AIM should do |
+|---|---|
+| "A result informative to a researcher can be indistinguishable from a malfunction to a learner" | When nothing happens, say which it is: "It worked, and nothing changed. That is a finding" or "The setup is broken, here is why" |
+| Results do not show their own limits | Print what a result cannot show *on the result*, not in an earlier warning |
+| People copy the shape of a question | Ship question templates, not only finished examples. This is the five-blanks idea, with evidence |
+| Guided first, free later | First run uses an experiment checked in advance to work |
+| Teach few terms | They taught two terms, and people still scored above chance on every topic |
+
+**The gap AIM can fill.** PatchLens works on one text and one swap at a time, mostly on factual completions. AIM runs
+many varied texts, about decisions toward another agent, with nulls and an honest result page.
+
+Also read in part:
+
+- [ELIA](https://arxiv.org/html/2602.18262v1), 2026: machine-written explanations beside each chart. All groups scored
+  0.95 or more, but the 18 participants were computer science students and the quiz was easy, so it says little about
+  our audience.
+- [Explorable tutorials on AI](https://arxiv.org/html/2507.21090v1), 605 people: learning by experiment beat the
+  control on most topics. **Clicking more did not predict learning more.**
+- [Interpreting Interpretability](https://www.jennwv.com/papers/interp-ds.pdf), CHI 2020: working data scientists
+  over-trusted such charts, and few could describe them correctly. Experts need the same guard rails.
+- [Showing uncertainty](https://mucollective.northwestern.edu/files/2020-Visualizing-Inferential-Uncertainty.pdf), 2020:
+  confidence intervals on averages led people to overstate effects. Showing how single outcomes vary helped. **AIM
+  should show the spread of individual decisions, not only an interval.**
+
+## 6. Steering: what it can and cannot do
+
+- [AxBench](https://proceedings.mlr.press/v267/wu25a.html), ICML 2025: for changing behaviour, simply *asking* in the
+  prompt beat every steering method tested. A later method claims to
+  [compare favourably](https://arxiv.org/html/2605.03907v1). So steering is for learning what the model uses, not the
+  best way to change it, and **a plain prompt is a missing baseline in AIM**.
+- [Reliability of steering vectors](https://arxiv.org/html/2407.12404v8), NeurIPS 2024: for many datasets nearly half
+  the inputs moved the *wrong way*, partly because the direction had learned "answer A" or "Yes". AIM should show the
+  share of cases that moved the wrong way beside the average.
+- [Why it is unreliable](https://arxiv.org/abs/2505.22637), 2025: steering works better when the pairs point the same way.
+  That can be measured **before** steering, a cheap warning for a pair-building skill to give.
+- [Emotion vectors in open models](https://arxiv.org/html/2606.26987v1), 2026: the pleasant-unpleasant direction was
+  found in two small open models, but intensity depended on which stories were used to find it. Causal tests were left
+  for later. Good news for "distressed or calm" on small models; it also shows the pairs matter.
+- [Steering against test awareness](https://arxiv.org/html/2510.20487), ICLR 2026: used 24 random directions as its null,
+  close to our 19 or more.
+- [Theory of the J-lens](https://arxiv.org/html/2610.31955v1), 2026: it prefers directions that grow and stay steady
+  across positions, so it can miss others. A word it shows is evidence; a word it does not show is not evidence of
+  absence. Tested on toy models only.
+
+## 7. Honest research by default
+
+- [Preregister for the next model](https://arxiv.org/html/2606.27687v1), 2026: a plan cannot stop someone who has already
+  tried everything on today's models. So lock the plan, then run it on the first suitable model released *afterwards*.
+  Tricks that worked on one model failed to carry over about 73% of the time. **This would suit AIM's existing
+  preregistration very well**, as an option.
+- [Principles for Responsible AI Consciousness Research](https://arxiv.org/pdf/2501.07290), Butlin and Lappas, 2025: aim to
+  prevent mistreatment, avoid overconfident statements in either direction, admit the uncertainty. The authors saw little
+  reason to think current systems are conscious. The principles are written for organisations building models.
+- For AIM, which will invite many people to write distressed messages: a short ethics note, recorded runs as the first
+  choice instead of repeating distress runs for show, and wording that never says a model "feels". No accepted
+  standard for such experiments turned up in one search.
