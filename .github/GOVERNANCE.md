@@ -7,20 +7,20 @@ contributors know what to expect. It is adapted to that size, not to a foundatio
 
 | Role | Who | What they do |
 |---|---|---|
-| Maintainer (owner) | The account named in [`.github/CODEOWNERS`](.github/CODEOWNERS) | Sets scope, merges pull requests, cuts releases, handles security reports, decides open questions |
+| Maintainer (owner) | The account named in [`.github/CODEOWNERS`](CODEOWNERS) | Sets scope, merges pull requests, cuts releases, handles security reports, decides open questions |
 | Contributor | Anyone whose pull request, issue, conformance case or review is accepted | Proposes changes; reviews when asked |
 | Reviewer | A contributor the maintainer asks to review an area (for example a setting or a check) | Reviews; does not merge |
 
 ## How decisions are made
 
-- **The design lives in [`SPEC.md`](SPEC.md).** It is the single source of truth for scope, public API, releases
+- **The design lives in [`design/SPEC.md`](../design/SPEC.md).** It is the single source of truth for scope, public API, releases
   and code provenance. Decisions the owner has made are recorded in SPEC §11.1 and are not reopened without new
   evidence; open ones are in SPEC §11.2.
 - **Small changes** (fixes, tests, docs) are decided in the pull request.
-- **Changes to what a check concludes** need a conformance case first ([`conformance/README.md`](conformance/README.md)):
+- **Changes to what a check concludes** need a conformance case first ([`conformance/README.md`](../conformance/README.md)):
   the case states the expected verdict on a known actor, and the code is changed to pass it.
 - **Changes to the stable surface** (names labelled S in SPEC §3 and §4, the card, spec and scenario formats)
-  follow the deprecation policy in SPEC §9.3 and are recorded in [`CHANGELOG.md`](CHANGELOG.md).
+  follow the deprecation policy in SPEC §9.3 and are recorded in [`CHANGELOG.md`](../CHANGELOG.md).
 - **New settings** must meet the checklist in SPEC §9.4.
 - **Never-included features** (SPEC §5.5: real tools, tuned trigger sets, leaderboards, telemetry, ...) are out of
   scope; a proposal to add one is closed with a pointer to that section.
@@ -38,7 +38,7 @@ a two-person release review at `1.0`, so a second maintainer is expected before 
 
 Releases follow the release matrix in SPEC §5. Publishing to a package index, making the repository public, and
 contacting other authors happen only with the owner's yes (SPEC §11.1). The release workflow
-([`.github/workflows/release.yml`](.github/workflows/release.yml)) enforces this: it runs only when a version tag
+([`.github/workflows/release.yml`](workflows/release.yml)) enforces this: it runs only when a version tag
 is pushed, and it cannot publish without the owner pressing "Approve" twice.
 
 **One-time setup (owner).**

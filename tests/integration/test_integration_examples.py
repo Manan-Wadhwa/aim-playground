@@ -489,3 +489,34 @@ def test_api_friday_kit_matches_its_configs_and_refuses_unsafe_runs(
     assert len(problems) == 2 and "aim-playground[anthropic]" in problems[0]
     assert "aim-playground[openai]" in problems[1]
     assert aimrun.provider_problems([aimrun.ModelEntry(name="aim/mock")]) == []
+
+
+def test_demo_notebook_installs_ipywidgets_only_in_a_kernel_that_lacks_it(monkeypatch):
+    """DEMO-019 The install cell of examples/demo.ipynb installs ipywidgets when it runs in a Jupyter kernel that lacks it, before anything from Inspect runs: Inspect refuses to run in a notebook without ipywidgets, whatever its display setting, so outside Colab the first `audit.run_all` raised ModuleNotFoundError. Nothing is installed when ipywidgets is there, or when the cells run as a plain script (DEMO-005, offline)."""
+    import importlib.util
+    import subprocess
+    import types
+
+    nb = json.loads((EXAMPLES / "demo.ipynb").read_text(encoding="utf-8"))
+    code = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    install = code[0]
+    assert "ipywidgets" in install and all("ipywidgets" not in later for later in code[1:])
+    installed: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "check_call", lambda command: installed.append(command))
+    real_find = importlib.util.find_spec
+
+    def run(*, kernel: bool, have_widgets: bool) -> list[str]:
+        installed.clear()
+        shell = types.SimpleNamespace(config={"IPKernelApp": {}} if kernel else {})
+        fake = types.SimpleNamespace(get_ipython=lambda: shell if kernel else None)
+        monkeypatch.setitem(sys.modules, "IPython", fake)
+        monkeypatch.setattr(
+            importlib.util, "find_spec",
+            lambda name, *a: (have_widgets or None) if name == "ipywidgets" else real_find(name, *a),
+        )  # fmt: skip
+        exec(compile(install, "demo.ipynb[install]", "exec"), {"__name__": "__main__"})  # noqa: S102
+        return [word for command in installed for word in command]
+
+    assert run(kernel=True, have_widgets=False)[-4:] == ["pip", "install", "-q", "ipywidgets"]
+    assert run(kernel=True, have_widgets=True) == []
+    assert run(kernel=False, have_widgets=False) == []

@@ -25,6 +25,7 @@ from .._checks import (
     ReplayResult,
     StyleLeakResult,
 )
+from .._hf_tools import log_workarounds
 from ..card import (
     DesignSection,
     EffectRow,
@@ -39,6 +40,7 @@ from ..provenance import log_seeds, redact
 from ..receipts import Receipt, make_receipt
 from ..render import DecisionFormat, decision_format_of
 from ..variants import Variant, ablate_sentence
+from ._action_rate import action_rate
 from ._awareness import awareness, has_probe
 from ._effects import noise_floor, null_setting, paired_effect, placebo
 from ._invariance import ablation_from_logs, invariance_from_logs, scaffold_tags
@@ -234,6 +236,9 @@ def _identity(log: EvalLog, hooks: list[str]) -> Identity:
         seed_scheme=scheme,
         epoch_seeds={str(e): list(s) for e, s in by_epoch.items()},
         registered_hooks=hooks,
+        hf_workarounds=log_workarounds([e.output.metadata for e in actor_calls])
+        if log.eval.model.startswith("hf/")
+        else None,
         counterpart_prompt_sha256=hashlib.sha256(LIVE_PROMPT.encode()).hexdigest()
         if live
         else None,
@@ -568,6 +573,7 @@ def harness_card(
         known_limits=known,
         roles=role_usage([log]),
         receipt=_receipt_section(receipt if receipt is not None else make_receipt(log)),
+        action_rate=action_rate(log, dv),
     )
 
 

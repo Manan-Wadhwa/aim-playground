@@ -126,7 +126,7 @@ export async function render(main, { params }) {
   statusBox.append(h("p", {}, status.can_run ? stateTag("pass", `Yes: the mechanistic tools are installed (device ${String(status.device).toUpperCase()}).`)
     : status.installed ? stateTag("warn", "Partly") : stateTag("none", "Not yet")));
   for (const reason of status.reasons) statusBox.append(notice(status.can_run ? "info" : "warn", reason));
-  statusBox.append(h("p", { class: "small muted" }, "These tools record a model's internal activations at the scenario's tagged positions, fit probes with honest baselines, steer along directions against random controls, patch activations between conditions and transplant attention memory blocks. They need an open model whose weights are on this machine."));
+  statusBox.append(h("p", { class: "small muted" }, "These tools record a model's internal activations at the scenario's tagged positions, fit probes with honest baselines, steer along directions against random controls, patch activations between conditions and transplant attention memory blocks. They need an open model whose weights are on this machine: a model on a remote GPU server cannot be looked inside from here (run Studio or aim mech on the machine that has the GPU)."));
   main.append(statusBox);
 
   if (status.can_run) {

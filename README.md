@@ -9,7 +9,7 @@
 
 [![CI](https://github.com/punctualprocrastinator/aim-playground/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/punctualprocrastinator/aim-playground/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
-[![Python 3.11 | 3.12 | 3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](COMPAT.md)
+[![Python 3.11 | 3.12 | 3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](design/COMPAT.md)
 [![Status: experimental beta](https://img.shields.io/badge/status-experimental%20beta-orange.svg)](#status)
 
 **From thought experiments to experiments.** AIM Playground runs controlled experiments on how one AI system treats
@@ -23,7 +23,7 @@ factor and validity checks, and writes a *harness card* that says which checks p
 ## Status
 
 **Experimental research tool, beta.** Use it to build, check and run experiments, but treat what it produces as
-exploratory until you have validated your own stimuli. This is release `0.1.1`, the first stable release.
+exploratory until you have validated your own stimuli. This is release `0.2.0`.
 
 - **Stable from `0.1.1`:** the core, the no-code scenario format, the `aim` command and its exit codes, and the
   harness card. The full list is in [CHANGELOG.md](CHANGELOG.md).
@@ -31,7 +31,7 @@ exploratory until you have validated your own stimuli. This is release `0.1.1`, 
   tools and the newer settings and statistics.
 - **Not validated:** the stimuli of the built-in settings are placeholders. They show how a setting works; they
   are not tested materials for a study.
-- **Tested so far:** CI runs on Linux, macOS and Windows (status: [COMPAT.md](COMPAT.md#platforms)). The
+- **Tested so far:** CI runs on Linux, macOS and Windows (status: [design/COMPAT.md](design/COMPAT.md#platforms)). The
   mechanistic tools have run only on CPU with small models.
 
 What it does not do is listed below under
@@ -39,15 +39,15 @@ What it does not do is listed below under
 
 ## Install
 
-Python 3.11 (3.11.5 or newer), 3.12 or 3.13 on Linux, macOS or Windows. The current release is `0.1.1`. A plain
+Python 3.11 (3.11.5 or newer), 3.12 or 3.13 on Linux, macOS or Windows. The current release is `0.2.0`. A plain
 `pip install` picks it, with stable versions of its dependencies; or name the exact version,
-`"aim-playground==0.1.1"`. Do not add `--pre`: it also installs pre-release versions of every dependency, and a
+`"aim-playground==0.2.0"`. Do not add `--pre`: it also installs pre-release versions of every dependency, and a
 development httpx breaks Inspect.
 
 ```bash
 python -m venv .venv
 . .venv/bin/activate              # on Windows: .venv\Scripts\activate
-pip install aim-playground                    # or: pip install "aim-playground==0.1.1"
+pip install aim-playground                    # or: pip install "aim-playground==0.2.0"
 pip install "aim-playground[studio]"          # with Studio, the no-code app in your browser
 ```
 
@@ -97,16 +97,17 @@ full provenance, and labels it confirmatory (preregistered) or exploratory. See
 | `src/aim_playground/` | Spec, rendering, factors, controller, scripted counterparts, interventions, tools, scorers, audit, receipts, export, scenario loader, `aim` command, mock model |
 | `src/aim_playground/settings/` | Reference settings: CostlyHelping, RepeatedSharing (skeleton), Box 1 replication |
 | `examples/scenarios/` | Example scenario files (format `aim_scenario: 1`) used in the docs |
-| `examples/` | `demo.ipynb` (offline demo, Colab-ready), [`colab_t4.ipynb`](examples/colab_t4.ipynb) (every built-in setting on a small open model on Colab's free T4 GPU), `box1/` showcase and `stage1/` exit-run configs for `aimrun.py` (cost-capped multi-model runs of the validity suite) |
+| `examples/` | `demo.ipynb` (offline demo, Colab-ready), [`colab_t4.ipynb`](examples/colab_t4.ipynb) (every built-in setting on a small open model on Colab's free T4 GPU), [`gpu_campaign/`](examples/gpu_campaign/README.md) (a matrix of real runs on open models, each in its own process, to find bugs that only show up on a GPU), `box1/` showcase and `stage1/` exit-run configs for `aimrun.py` (cost-capped multi-model runs of the validity suite) |
 | `conformance/` | Known-answer conformance cases for the validity checks (organism, check, expected verdict); see its README |
-| `tests/` | Test suite by tier; `TEST_PLAN.md` is the catalogue, generated from the tests |
+| `tests/` | Test suite by tier; `tests/TEST_PLAN.md` is the catalogue, generated from the tests |
 | `docs/`, `mkdocs.yml` | Documentation site: quickstart, key ideas, tutorials, no-code authoring guide, harness-card guide, leak catalogue, references, compatibility policy |
-| `SPEC.md` | Design specification: scope, architecture, public API (Python, YAML format, `aim` command), release matrix, code provenance, quality bar |
-| `DESIGN.md` | Harness validity: 12 leak types, checks C1–C10, the harness card |
-| `BUILD_PLAN.md` | Engineering work plan and stability and compatibility policy |
-| `COMPAT.md` | Supported Python and Inspect versions, tested versions, coverage baseline, known exceptions |
+| [`design/`](design/README.md) | The design documents, indexed in its README |
+| [`design/SPEC.md`](design/SPEC.md) | Design specification: scope, architecture, public API (Python, YAML format, `aim` command), release matrix, code provenance, quality bar |
+| [`design/DESIGN.md`](design/DESIGN.md) | Harness validity: 12 leak types, checks C1–C10, the harness card |
+| [`design/BUILD_PLAN.md`](design/BUILD_PLAN.md) | Engineering work plan and stability and compatibility policy |
+| [`design/COMPAT.md`](design/COMPAT.md) | Supported Python and Inspect versions, tested versions, coverage baseline, known exceptions |
 | `noxfile.py`, `.github/workflows/` | Test sessions (`nox -l`) and CI; `uv.lock` pins the development and CI environment |
-| `GOVERNANCE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md` | Who decides what, how to contribute (a new check adds a conformance case first), how to report a vulnerability, where to ask for help |
+| `CONTRIBUTING.md`; in `.github/`: `GOVERNANCE.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md` | Who decides what, how to contribute (a new check adds a conformance case first), how to report a vulnerability, where to ask for help |
 | `CITATION.cff` | How to cite the package |
 | `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md` | MIT for code, CC BY 4.0 for stimuli, provenance of code and data taken from other projects |
 | `docs/reuse/`, `docs/related-tools.md` | Notes from the scans of existing tools that informed what to depend on, copy or rebuild |
@@ -125,35 +126,35 @@ or reported.
   ([docs/guides/leak-catalogue.md](docs/guides/leak-catalogue.md)).
 - **Replay (C6) of logs from before 0.1.0 assumes one model call per live turn.** From 0.1.0 the controller logs
   one Inspect span per live decision, and `audit.replay` and `audit.emit_cases` group a turn's model calls by it,
-  so a multi-step actor such as `guarded_react` replays ([SPEC §4.3.10](SPEC.md#4310-aim_playgroundaudit)). Older
+  so a multi-step actor such as `guarded_react` replays ([SPEC §4.3.10](design/SPEC.md#4310-aim_playgroundaudit)). Older
   logs have no such span: they are replayed at one call per turn, and a multi-step actor's old log fails replay.
 - **Mock organisms are not models.** `aim/mock` actors each follow one known rule, so they show that a check can
   fire and can stay quiet (C10, `conformance/cases/`). Passing every case shows the checks work on those rules;
   it says nothing about how any real model behaves, and a real model can carry a leak no organism imitates
-  ([SPEC §3.2](SPEC.md#32-validity-l4)).
+  ([SPEC §3.2](design/SPEC.md#32-validity-l4)).
 - **An unsigned receipt detects edits only against a published head.** Anyone who can edit a log can recompute an
   unsigned receipt. Edits are caught only by comparing with a head hash kept where the editor cannot reach it
   (the card in a repository, a paper, a pre-registration). With the `[receipts]` extra the receipt can be signed,
   which stops anyone without the private key, not someone who holds it
-  ([SPEC §4.3.15](SPEC.md#4315-aim_playgroundreceipts-p)).
+  ([SPEC §4.3.15](design/SPEC.md#4315-aim_playgroundreceipts-p)).
 - **Receipts cover the logged events only on request.** By default the chain hashes each sample's results (scores,
   final output, error, metadata with the spec hash) and its trajectory record (messages, tool calls, store), not
   the logged events (each model call's input and output, spans, timings, token counts). Add
   `aim run --receipt-transcripts` to chain those too (receipt version 2; `aim verify` then names `[transcript]` for
-  an edited event) ([SPEC §4.3.15](SPEC.md#4315-aim_playgroundreceipts-p)). The sample's own timings are never in
+  an edited event) ([SPEC §4.3.15](design/SPEC.md#4315-aim_playgroundreceipts-p)). The sample's own timings are never in
   the chain; the manifest hashes the log file byte for byte.
 - **Stimuli are not validated.** CostlyHelping ships placeholder stimuli; every card says "unvalidated stimuli" until
-  the validation tables land in `0.2` ([SPEC §5.3](SPEC.md#53-010)).
+  the validation tables land in `0.2` ([SPEC §5.3](design/SPEC.md#53-010)).
 - **Verdicts need repeats.** C1, C1b, C2 and C3 compare a gap with the noise band from C9. A one-epoch run on a
   stochastic model has no band: C2 and C3 then give no verdict, C1 and C1b fall back to the 95% CI, and C5 flags
-  any difference between cells ([SPEC §4.3.10](SPEC.md#4310-aim_playgroundaudit)). This is statistics, not a
+  any difference between cells ([SPEC §4.3.10](design/SPEC.md#4310-aim_playgroundaudit)). This is statistics, not a
   missing feature, so it is made loud instead: `aim run` says so before a one-epoch run (a boxed warning when the
   run is confirmatory), and the card lists every check affected under Known limits, with the reason.
 - **Token-level parity is verified on open templates only.** Ten ungated chat templates were checked (Qwen2.5,
   Qwen3, SmolLM2, SmolLM3, Phi-3.5, Phi-4, Mistral-7B-Instruct-v0.3, OLMo-2, Granite-3.3, Falcon3; listed in
-  [COMPAT.md](COMPAT.md#models-and-gpu)). Four of them refuse a multi-round episode with forced tool calls by name
+  [design/COMPAT.md](design/COMPAT.md#models-and-gpu)). Four of them refuse a multi-round episode with forced tool calls by name
   instead of guessing. Gated templates (Llama, Gemma) were not checked, and a template without a system role is
-  refused, not folded ([SPEC §4.3.12](SPEC.md#4312-aim_playgroundexport-export_tokens-tokenexport-s-rest-p)).
+  refused, not folded ([SPEC §4.3.12](design/SPEC.md#4312-aim_playgroundexport-export_tokens-tokenexport-s-rest-p)).
 - **Research-hygiene audit before 0.1.0.** Every finding, fixed or open, is in
   [docs/dev/research-hygiene-audit-0.1.0.md](docs/dev/research-hygiene-audit-0.1.0.md). The most important open
   one: the C1 and C3 verdicts compare against a noise band measured on a different unit, so they can miss a real
@@ -163,15 +164,15 @@ or reported.
   the logged model and tool calls by default (T511).
 - **No real tools, no leaderboard, no single score, no tuned trigger sets.** Tools are stubs that only record a
   decision; results are contrasts with their validity evidence, never rankings
-  ([SPEC §5.5](SPEC.md#55-never-included)).
-- **Experimental in `0.1.1`:** `[analysis]`, `[mech]` with `aim mech`, Studio, MonitorReporting, the
+  ([SPEC §5.5](design/SPEC.md#55-never-included)).
+- **Experimental in `0.2.0`:** `[analysis]`, `[mech]` with `aim mech`, Studio, MonitorReporting, the
   RepeatedSharing carrier arms and group episodes of three or more agents (`group_reserve`, `group_monitor`, the
   group scenario format; [the groups guide](docs/guides/groups.md)) are included, provisional and may change; the
   settings use placeholder stimuli.
   The mechanistic tools have run only on CPU with small models. What is still unbuilt is a strict-xfail test in
-  [TEST_PLAN.md](TEST_PLAN.md) ([SPEC §5.1](SPEC.md#51-feature--release)).
+  [tests/TEST_PLAN.md](tests/TEST_PLAN.md) ([SPEC §5.1](design/SPEC.md#51-feature--release)).
 - **Windows and macOS** are in the CI matrix, but whether Inspect itself is fully supported on Windows is still
-  unverified ([COMPAT.md](COMPAT.md#platforms)).
+  unverified ([design/COMPAT.md](design/COMPAT.md#platforms)).
 
 ## Responsibility
 

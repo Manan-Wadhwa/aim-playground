@@ -1,5 +1,7 @@
 """Imported by Inspect through the `inspect_ai` entry-point group (see pyproject.toml)."""
 
+from ._hf_tools import HFToolCalls
+from .audit._runs import LocalModelInfo
 from .budget import RunBudgetHook
 from .hooks import SendRecorder
 from .mock import aim
@@ -13,6 +15,8 @@ from .settings.repeated_sharing.task import repeated_sharing
 from .settings.style_leak import author_identification
 
 __all__ = [
+    "HFToolCalls",
+    "LocalModelInfo",
     "RunBudgetHook",
     "SendRecorder",
     "aim",

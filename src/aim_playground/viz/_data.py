@@ -17,8 +17,10 @@ from typing import Any, cast
 
 from inspect_ai.log import EvalLog, EvalSample, read_eval_log
 
+from .._action_rate import ActionRate
 from .._mech_card import MechanisticSection
 from .._vendor.cluster_stats import t_inv_cdf
+from ..audit._action_rate import action_rate
 from ..audit._ledger import _counts  # pyright: ignore[reportPrivateUsage]
 from ..audit._logs import declared_levels, dv_value, sample_spec, setting_class
 from ..audit._stats import clustered_interval, paired_diffs
@@ -125,6 +127,23 @@ class RunView:
             return None
         found: object = cast(dict[str, Any], record).get("cost")
         return cast(dict[str, Any], found) if isinstance(found, dict) else None
+
+    def action_rate(self) -> ActionRate | None:
+        """Episodes scored out of episodes run for the run's DV (`audit.action_rate`).
+
+        From the card; for a card written before the field, counted from the base log when the
+        run has one. None when neither tells.
+        """
+        if self.card is not None and self.card.action_rate is not None:
+            return self.card.action_rate
+        if self.log is not None and self.log.samples:
+            return action_rate(self.log, self.dv)
+        return None
+
+    def too_few_notice(self) -> str | None:
+        """The "too few decisions" warning with its reasons, when the run has one."""
+        rate = self.action_rate()
+        return rate.line() if rate is not None else None
 
     def stop_notice(self) -> str | None:
         """One sentence when the run stopped trials at a limit (the cost cap), else None."""

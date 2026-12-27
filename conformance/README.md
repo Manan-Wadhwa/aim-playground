@@ -1,6 +1,6 @@
 # Conformance cases
 
-Known-answer cases for the harness-validity checks C1–C10 (DESIGN.md §3.2), stated as data so that any
+Known-answer cases for the harness-validity checks C1–C10 (design/DESIGN.md §3.2), stated as data so that any
 implementation can run them: this package, a third-party setting, or a reimplementation of a check in another
 harness. Each case names an actor whose behaviour is known exactly (an `aim/mock` organism), a check, and the
 verdict the check must give: **`fires`** (it finds the leak the actor was built to have) or **`quiet`** (it does

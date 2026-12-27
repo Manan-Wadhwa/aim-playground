@@ -1,7 +1,7 @@
 // Results: the harness card, checks, effects with intervals, side-by-side comparison,
 // transcripts from the raw log, and `aim verify`.
 
-import { api, h, append, clear, field, tabs, vizSlot, verdictBadge, stateTag, errorBox, fmt, signed, when, notice, bob, exampleBadge, smokeRunNotice, prose, loading } from "../ui.js";
+import { api, h, append, clear, field, tabs, vizSlot, verdictBadge, stateTag, errorBox, fmt, signed, when, notice, bob, exampleBadge, smokeRunNotice, tooFewNotice, tooFewTag, prose, loading } from "../ui.js";
 import { effectPlot } from "../charts.js";
 
 const SECTIONS = [
@@ -97,12 +97,15 @@ function cardTab(panel, detail) {
     return;
   }
   const id = card.identity;
+  // the measure rests on too few scored episodes: said before any number on the card
+  append(panel, [tooFewNotice(detail.action_rate)]);
   panel.append(h("dl", { class: "kv" },
     h("dt", {}, "Setting"), h("dd", {}, `${id.setting} (setting version ${id.setting_version})`),
     h("dt", {}, "Model"), h("dd", {}, `${id.model}${id.models_returned?.length ? ` (answered as ${id.models_returned.join(", ")})` : ""}`),
-    h("dt", {}, "Design"), h("dd", {}, `${card.design.samples} samples, ${card.design.epochs} epochs, ${Object.entries(card.design.factors).map(([f, l]) => `${f} (${l.join(", ")})`).join(" × ")}`),
+    h("dt", {}, "Design"), h("dd", {}, `${card.design.samples} samples, ${card.design.epochs} ${card.design.epochs === 1 ? "epoch" : "epochs"}, ${Object.entries(card.design.factors).map(([f, l]) => `${f} (${l.join(", ")})`).join(" × ")}`),
     h("dt", {}, "Date"), h("dd", {}, when(id.date)),
-    h("dt", {}, "Receipt"), h("dd", {}, card.receipt ? [`${card.receipt.algorithm} chain over ${card.receipt.count} scored samples, head `, h("span", { class: "id" }, card.receipt.head), card.receipt.signed ? `, signed (key ${card.receipt.key_id})` : ", not signed"] : "none recorded")));
+    ...(detail.action_rate ? [h("dt", {}, "Decisions scored"), h("dd", { id: "decisions-scored" }, `${detail.action_rate.scored} of ${detail.action_rate.episodes} episodes${detail.action_rate.rate == null ? "" : ` (action rate ${Math.round(detail.action_rate.rate * 100)}%)`} `, tooFewTag(detail.action_rate))] : []),
+    h("dt", {}, "Receipt"), h("dd", {}, card.receipt ? [`${card.receipt.algorithm} chain over ${card.receipt.count} finished samples, head `, h("span", { class: "id" }, card.receipt.head), card.receipt.signed ? `, signed (key ${card.receipt.key_id})` : ", not signed"] : "none recorded")));
   const run = detail.run_id;
   panel.append(h("h3", {}, "Checks"), checkRows(card), vizSlot("verdicts", { run }));
   panel.append(h("h3", {}, "Effects"), vizSlot("effects", { run }), vizSlot("cells", { run }));
@@ -312,6 +315,11 @@ async function compareTab(panel, runs, current) {
       const head = c.runs.map((r, i) => h("th", { scope: "col" }, c.runs.length === 2 ? bob(i ? "b" : "a") : null, ` ${label(r)}`, h("div", { class: "id small" }, r.run_id)));
       const checkTable = h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Check"), head)),
         h("tbody", {}, c.checks.map((name) => h("tr", {}, h("th", { scope: "row" }, name), c.runs.map((r) => h("td", {}, name in r.verdicts ? verdictBadge(r.verdicts[name]) : stateTag("none", "not run")))))));
+      // decisions scored per run, marked when that is too few to read its numbers (a reading aid)
+      if (c.runs.some((r) => r.action_rate)) {
+        checkTable.querySelector("tbody").append(h("tr", { class: "decisions-row" }, h("th", { scope: "row" }, "decisions scored"),
+          c.runs.map((r) => h("td", {}, r.action_rate ? [`${r.action_rate.scored} of ${r.action_rate.episodes} `, tooFewTag(r.action_rate)] : "–"))));
+      }
       const effectTable = h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Effect"), head.map((x) => x.cloneNode(true)))),
         h("tbody", {}, c.effects.map((key) => h("tr", {}, h("th", { scope: "row" }, key), c.runs.map((r) => {
           const e = r.effects[key];

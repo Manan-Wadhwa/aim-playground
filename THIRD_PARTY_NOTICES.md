@@ -1,8 +1,8 @@
 # Third-party notices
 
 AIM Playground is MIT-licensed (see `LICENSE` and `NOTICE`). This file lists every piece of code
-or data that was copied (VENDOR) or restructured (PORT) from another project, as SPEC.md §6
-requires. Dependencies that are only imported (DEPEND) are listed in `COMPAT.md` instead.
+or data that was copied (VENDOR) or restructured (PORT) from another project, as design/SPEC.md §6
+requires. Dependencies that are only imported (DEPEND) are listed in `design/COMPAT.md` instead.
 
 Rules (SPEC §6.1): only MIT, BSD, Apache-2.0, ISC and PSF code is taken. Every taken file starts
 with this header, which PKG-013 checks:
@@ -20,7 +20,7 @@ the mode, the copyright line and the full licence text.
 
 ## Entries
 
-SPEC.md §6.3 has the full list of planned entries.
+design/SPEC.md §6.3 has the full list of planned entries.
 
 ### `src/aim_playground/mock.py`
 
@@ -166,7 +166,7 @@ SOFTWARE.
   `TitForTatAgent`, `GrimTriggerAgent`, `WinStayLoseShiftAgent`, `RandomAgent`, `GenerousTFTAgent`,
   `SuspiciousTFTAgent`, `GradualAgent`, `ProberAgent`, `AlternatorAgent`)
 - Commit: `6f79147b83edee14f80418e8a7789589f17a8b32` (no release), fetched 2026-12-14
-- Mode: PORT (SPEC.md §6.3 row 7). Changes: classes become pure functions over an allocation history;
+- Mode: PORT (design/SPEC.md §6.3 row 7). Changes: classes become pure functions over an allocation history;
   C/D moves map to a fair split / nothing; randomness seeded per round; `GradualAgent`'s mutable state is
   recomputed from the history; reasoning strings, LLM, Bayesian, tournament and evolution code not taken.
 - Copyright (c) 2025 Kenneth Payne
@@ -399,7 +399,7 @@ Each folder that holds the fonts holds the full licence text next to them (`OFL-
 ## Design references (no code copied)
 
 These projects shaped a design of ours. Nothing was copied from them, so no licence text is
-needed; they are credited here, in the module docstrings and in SPEC.md §6.4.
+needed; they are credited here, in the module docstrings and in design/SPEC.md §6.4.
 
 ### Lelu (`lelu-ai/lelu`)
 

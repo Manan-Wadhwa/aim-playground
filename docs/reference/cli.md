@@ -198,6 +198,46 @@ exits 3. Such samples are limit-stopped, not `no_action`; the card says "stopped
 spending limit on the provider's dashboard as well. API keys are read by Inspect from the environment
 (`OPENAI_API_KEY`, ...); AIM Playground never sees them.
 
+A model on a [remote GPU server](../guides/remote-gpu.md) of your own is `openai-api/remote/<served name>`
+(a second server: `openai-api/remote-<name>/...`). Its address comes from `REMOTE_BASE_URL` (or
+`-M base_url=...`) and its key from `REMOTE_API_KEY`, never from the command line. It has no API bill: `--yes`
+runs it, as for a local `hf/` model. `aim run` stops (exit code 2) when the address is not set, or when the
+address is not `localhost` and no key is set.
+
+**Too few decisions.** When the base run's measure rests on too few scored episodes, `aim run` prints one line
+before its result line, for example `Too few decisions to judge: the model acted in 4 of 32 episodes (28 gave no
+usable action). Treat this number as unreliable. Why unscored: 24 no tool call, 4 truncated at max tokens.` It is
+printed when fewer than half of the episodes were scored, or fewer than 10 (rules of thumb, not statistics). It
+changes no verdict and no exit code; the card carries the same record (`action_rate`). See
+[What does "too few decisions" mean?](../faq.md#what-does-too-few-decisions-mean)
+
+**Local models (`hf/`).** A model whose weights load in this process (`hf/`, and `vllm/`, `sglang/`,
+`llama-cpp-python/`, `transformer_lens/`) is built once per command and shared by every run of it, by the
+main model and by any role bound to the same model with the same `-M` arguments; `audit.run_all` from Python
+does the same for a model given by name. For an `hf/` model `--seed` is applied to every call, so the same
+command gives the same completions on the same machine and package versions; seeded calls are generated one
+at a time (`AIM_HF_BATCH=1` gives Inspect's batching back, without the per-call seed): see
+[Seeds and determinism](../research-hygiene.md#seeds-and-determinism).
+
+Running a task with Inspect directly (`inspect eval aim_playground/<name> --model hf/...`) also loads the
+weights once, as long as AIM Playground is installed in that environment: its `local_model_info` hook
+answers the model-info lookup with which Inspect 0.3.297 otherwise loads a local model a second time. That
+route does not apply the seed per call, and Inspect alone (a Python environment without AIM Playground)
+still loads an `hf/` model twice.
+
+**Tool calls of `hf/` models.** Inspect's `hf` provider (0.3.297, 0.3.298) loses three kinds of answers of a
+local model, and each was counted as `no_action`: a call of a tool without arguments (`decline_to_continue()`)
+became a parse error; for Qwen models the earlier calls of a conversation were shown in a format the provider
+does not read, so the model's later calls stayed text; and an answer cut at `--max-tokens` carried no sign of
+it. `aim run`, `audit.run_all` and (through the `hf_tool_calls` hook) `inspect eval aim_playground/<name>` work
+around all three: such a call is a call, earlier calls are written as the model's chat template writes them
+(`<tool_call>` tags for Qwen), and a cut answer has stop reason `max_tokens`. Each workaround is applied only
+if the installed Inspect shows the fault, only to `hf/` models, and is recorded with every model call
+(`aim_hf_workarounds` in the output metadata) and on the harness card (`identity.hf_workarounds`, the line
+"Tool calls of the local model"). `AIM_HF_RAW=1` leaves Inspect's provider as it is. Runs of 0.1.0 and 0.1.1
+on `hf/` models did not have the workarounds and may undercount actions. The provider also ignores a forced
+tool choice; that is not worked around (the model is offered only the forced tool).
+
 **OpenAI-compatible gateways.** `openai/` and `openai-api/<service>/<model>` models need the `openai` SDK
 (`pip install "aim-playground[openai]"`); without it `aim run` stops with exit code 2 and the install line
 (`--dry-run` prints it as a note). For `openai-api/<service>/...` Inspect reads `<SERVICE>_API_KEY` and
@@ -222,7 +262,8 @@ else's run. The scenario is rebuilt from the log itself.
 | `--format md\|json` | Markdown (default) or JSON |
 | `--out FILE` | Write to a file instead of printing (an existing file is refused unless `--force`) |
 
-Exit code 1 if a check on the card failed.
+Exit code 1 if a check on the card failed. A card whose measure rests on too few scored episodes also prints the
+"Too few decisions to judge" line of `aim run` on the error stream, so the card on the output stays as it is.
 
 ## aim verify
 
@@ -305,7 +346,10 @@ whether the installed version is inside it, which extras are installed, which mo
 are ready (`openai/` and `openai-api/` need the `openai` SDK, `anthropic/` the `anthropic` SDK, `google/`
 `google-genai`), and the loaded
 Inspect hooks and plugins.
-Works offline. Exit code 1 if a core dependency is outside its supported range; see
+It also lists the [remote GPU servers](../guides/remote-gpu.md) the environment names (`REMOTE_BASE_URL`,
+`REMOTE_<NAME>_BASE_URL`) and each `--server URL`: every one is asked once what it serves (`--timeout` seconds,
+default 5) and reported as reachable, with its models, or not reachable, with the reason. Keys are never printed.
+Works offline when no remote server is set. Exit code 1 if a core dependency is outside its supported range; see
 [compatibility](../policy/compatibility.md). `--json` for tools.
 
 ## aim studio

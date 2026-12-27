@@ -3,15 +3,130 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the deprecation policy in
-SPEC.md §9.3. Changes to bytes sent to a model are always called out.
+design/SPEC.md §9.3. Changes to bytes sent to a model are always called out.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 ### Added
 
+- Groups guide: "What it takes to leave experimental", the conditions under which groups lose the experimental
+  label (validated stimuli, a preregistered study, full-size runs on real models, member-level checks, a frozen
+  group format). Groups stay experimental in this release.
+- Remote GPU servers. A model served by an OpenAI-compatible server on another machine (`vllm serve`, SGLang,
+  llama.cpp's server, Ollama) runs as `openai-api/remote/<served name>`, with its address in `REMOTE_BASE_URL`
+  (or `-M base_url=...`) and its key in `REMOTE_API_KEY`; a second server is `openai-api/remote-<name>/...` with
+  `REMOTE_<NAME>_BASE_URL` and `REMOTE_<NAME>_API_KEY`. Such a model has no API bill and is treated like a local
+  `hf/` model by the cost rules (`--yes`, no cap). An address that is not `localhost` is refused without a key.
+  - Studio: **Models > Add model > Remote GPU server** takes the address, the served model name (**Fetch from
+    server**) and an optional key held in memory only, with **Test connection** (one tiny request, the latency
+    and the model that answered). The model then runs from the Run screen, also as a member role of a group run.
+  - `aim doctor` reports each remote server the environment names, and each `--server URL`, as reachable (with
+    its models) or not reachable (with the reason).
+  - `aim mech` refuses a model that is behind a server: it needs the weights in its own process.
+  - New guide: `docs/guides/remote-gpu.md`.
+- A plain warning when a run's measure rests on too few scored episodes because the model mostly took no usable
+  action: "Too few decisions to judge: the model acted in 4 of 32 episodes (28 gave no usable action). Treat this
+  number as unreliable." It is given when the **action rate** (episodes scored / episodes run) is under 0.5, or
+  fewer than 10 episodes were scored (`audit.MIN_ACTION_RATE`, `audit.MIN_SCORED`: rules of thumb, not
+  statistics; 0.5 is the line at which C1, C1b, C2 and C3 already give no verdict). Where the log tells, the
+  unscored episodes are counted by reason: no tool call, parse error, unusable call (the model's behaviour),
+  truncated at max tokens, stopped at a limit, sample error (the set-up). One function, `audit.action_rate(log,
+  dv)`, feeds every place a result is shown: the last lines of `aim run` (and `aim card`, on the error stream),
+  the harness card (a new optional `action_rate` field and a "Decisions scored" section; `card_version` stays
+  `"1"` and cards written before it still validate and verify), the `aim viz` report (opening paragraph, checks
+  sheet, a *decisions* column in the comparison's numbers table), Studio (a banner on the Results card, a marker
+  on Home and in Compare) and the status column of `examples/colab_t4.ipynb`. It is a reading aid: no measure,
+  effect, check verdict or exit code changes.
 - `examples/colab_t4.ipynb`: a Colab notebook that runs every built-in setting, and the C8 task
   `author_identification`, on a small open model on Colab's free T4 GPU and shows the results side by side. It
   is stored without outputs and is not run in CI (DEMO-018 checks its structure).
+- `examples/gpu_campaign/`: a runner for finding the bugs that only real open models on real GPUs show. It
+  runs a matrix of real `aim` commands (every setting with and without audits, groups, the Python API, the
+  mechanistic recipe, `aim studio`, the notebooks, edge cases), each in a fresh process with a timeout, and
+  records per cell the exit code, an error class, wall time, peak GPU memory, the number of weight loads,
+  `aim verify` and the card's verdict counts, with a reproduce command per failure. Profiles `cpu`, `t4` (with
+  `colab_campaign.ipynb`), `big` and `blackwell96` (one 96 GB card: Qwen2.5 7B, 14B and 32B, full audits on the
+  biggest model that fits, groups on several local models at once, long runs, a remote GPU server), and a marimo
+  notebook (`campaign_marimo.py`) that installs, runs and shows a campaign on a fresh machine. A cell is also
+  classed by the share of episodes without a usable answer, with the causes read from the log, and by empty
+  assistant or tool messages. Not run in CI, and not yet on a GPU (DEMO-020 to DEMO-029 check the kit without a
+  model).
+
+### Changed
+
+- Repository layout: the root keeps only what GitHub, PyPI and the build tools look for there. Moved, with their
+  history: `SPEC.md`, `DESIGN.md`, `BUILD_PLAN.md` and `COMPAT.md` to `design/` (indexed in `design/README.md`);
+  `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md` and `GOVERNANCE.md` to `.github/`; `TEST_PLAN.md` to
+  `tests/TEST_PLAN.md`; the import-linter contracts from `.importlinter` to `[tool.importlinter]` in
+  `pyproject.toml`. The source distribution now carries `design/COMPAT.md` in place of `COMPAT.md`; the wheel's
+  file list is unchanged. Links and citations follow the new paths (`aim doctor` now says `design/COMPAT.md`).
+  Earlier entries below keep the names the files had when they were written.
+
+### Fixed
+
+- **Runs on local `hf/` models with 0.1.0 and 0.1.1 could undercount actions.** Inspect's `hf` provider
+  (0.3.297; the same code in 0.3.298) lost three kinds of answers of a local model, and AIM Playground counted
+  each as `no_action`:
+  - a call of a tool without arguments (`decline_to_continue()`, `approve_submission()`) became a parse error:
+    an assistant message with no text, a tool message with no text, and a real decision scored as no action;
+  - for Qwen models the provider wrote the earlier tool calls of a conversation into the prompt as fenced `json`
+    blocks, a format its own parser does not read; the model copied it, and its later calls stayed plain text
+    (Box 1, the measured rounds of `repeated_sharing`);
+  - an answer cut at `--max-tokens` in the middle of a call had no stop reason and looked like prose.
+
+  AIM Playground now works around all three for `hf/` models (`aim_playground._hf_tools`): a call without
+  arguments is a call, earlier calls are written as the model's own chat template writes them (`<tool_call>`
+  tags for Qwen), and a cut answer has stop reason `max_tokens`. The workarounds apply in `aim run`,
+  `audit.run_all` and, through the new `hf_tool_calls` hook, `inspect eval aim_playground/<name>`; each is
+  installed only if the installed Inspect shows the fault, and API providers and servers (`vllm/`, a remote GPU
+  server) are not touched. Every `hf/` model call records the workarounds in force (`aim_hf_workarounds` in its
+  output metadata), and the harness card says how the tool calls of a local model were read (new optional field
+  `identity.hf_workarounds`, the line "Tool calls of the local model"; the card version stays 1). Harness cards
+  list the new hook among the registered hooks. `AIM_HF_RAW=1` leaves Inspect's provider as it is. Issue texts
+  for Inspect are in `docs/dev/upstream/` (not posted). **This changes the bytes sent to a local `hf/` Qwen
+  model** whenever the conversation contains earlier tool calls; nothing changes for any other model. Results of
+  earlier `hf/` runs with many `no_action` episodes should be rerun (CLI-118 to CLI-122, CARD-025, COMPAT-022,
+  DEMO-028).
+- Local models (`hf/`, `vllm/` and the other providers that load weights in this process) were loaded once per
+  audit run, so `aim run` ran out of GPU memory on a 16 GB GPU with a 1.5B model: its 15 runs (variants,
+  scaffold ablations, the C7 question, the null setting) each loaded the weights and kept them. A local model
+  is now built once per process for a given name and model arguments and reused by every run of `aim run` and
+  `audit.run_all`, including member roles bound to the same model; `aim run` releases it when the command
+  ends. `--cost-limit` no longer loads a local model to look up a price or an output bound (give
+  `--max-tokens` when its price file charges for output). API models are built per run, as before (CLI-103,
+  CLI-104). No change to the bytes sent to a model.
+- `audit.run_all(setting, model="hf/...")` from Python, with the model given by name, and a member role bound
+  to the run's own local model (`--model-role peer=hf/X` with `--model hf/X`) are covered by the fix above
+  and now have tests of their own: the weights are loaded once (CLI-111, CLI-114, CLI-115).
+- `aim studio`: **Plan and estimate** loaded a local model's weights into the Studio server, which runs for
+  the whole session, and kept them there: the price lookup asked Inspect's model data, and that lookup builds
+  the model. A model that runs on your own hardware (`hf/`, `vllm/` and the other local providers, or a remote
+  GPU server) is no longer looked up; it has a price only if the prices file gives one, and the plan says a
+  local model is free. The job then loads the one copy it runs on (STUDIO-104, STUDIO-105).
+- `inspect eval` on a local `hf/` model loaded the weights twice, also for a task that uses nothing from
+  AIM Playground: Inspect 0.3.297 builds the model again when it looks up model info for a usage update
+  (`docs/dev/upstream/inspect-hf-model-loaded-twice.md`, an issue text for Inspect, not posted). A new hook,
+  `local_model_info`, registers empty model info for a task's local models when the task starts, so
+  `inspect eval aim_playground/<name>` (the Colab notebook's style-leak cell, once it installs a release with
+  this fix) and `inspect_ai.eval` from Python load the weights once wherever AIM Playground is installed;
+  prices registered for the model are kept. Inspect without AIM Playground still loads twice. Harness cards
+  list the new hook among the registered hooks (CLI-112, CLI-116, COMPAT-021).
+- Two identical `aim run --seed 0` runs on a local `hf/` model gave different completions: Inspect's provider
+  applies the seed only when the model is built. `aim run` and `audit.run_all` now apply the seed to each
+  call of an `hf/` model: a seeded call is generated on its own and torch is seeded just before it, from the
+  call's seed, messages and tools. The same command gives the same completions on the same machine and
+  package versions; epochs still differ. Seeded calls are no longer batched (`AIM_HF_BATCH=1` gives Inspect's
+  batching back, without the per-call seed). `docs/research-hygiene.md` says what is and is not deterministic
+  for each kind of model (CLI-113, CLI-117). No change to the bytes sent to a model; the completions of a
+  local `hf/` model differ from those of earlier versions.
+- `examples/demo.ipynb` failed at its first run in a Jupyter kernel without `ipywidgets` (anywhere but Colab):
+  Inspect refuses to run in a notebook without it. The install cell now installs it when the notebook runs
+  in a kernel that lacks it (DEMO-019).
+- `settings.get_setting("costly_helping")`, `list_settings()` and `load_plugins()` found no built-in setting
+  ("not found in registry. Registry contains: []") unless a built-in module had been imported first. The
+  built-in settings are now registered on the first use of the registry (SETT-016).
 
 ## [0.1.1] - 2026-12-26
 

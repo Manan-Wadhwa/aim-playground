@@ -1,7 +1,7 @@
 # Release: check, build, publish to TestPyPI, then to PyPI.
 #
 # When it runs: ONLY when a version tag (v0.1.0, v0.1.0a1, v0.1.0rc1, ...) is pushed to this repository.
-# There is no manual trigger and no branch trigger. Pushing a tag is the owner's act (GOVERNANCE.md, "Releases").
+# There is no manual trigger and no branch trigger. Pushing a tag is the owner's act (.github/GOVERNANCE.md, "Releases").
 #
 # It never publishes by itself. Each publish job runs in a GitHub environment ("testpypi", then "pypi") that the
 # owner configures under Settings -> Environments with the owner as a required reviewer. GitHub then pauses the

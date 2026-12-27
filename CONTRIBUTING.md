@@ -2,8 +2,8 @@
 
 Thank you for helping. AIM Playground is a harness for experiments on how AI systems treat one another, and its
 value rests on one claim: that what it measures comes from the model, not from the scaffold. Every contribution is
-judged by whether it keeps that claim true. The design is in [`SPEC.md`](SPEC.md); the validity checks are in
-[`DESIGN.md`](DESIGN.md) §3; how decisions are made is in [`GOVERNANCE.md`](GOVERNANCE.md).
+judged by whether it keeps that claim true. The design is in [`design/SPEC.md`](design/SPEC.md); the validity checks are in
+[`design/DESIGN.md`](design/DESIGN.md) §3; how decisions are made is in [`.github/GOVERNANCE.md`](.github/GOVERNANCE.md).
 
 ## Set up
 
@@ -19,14 +19,14 @@ call a paid model.
 ## The test suite is the build checklist
 
 - Every test's docstring starts with a catalogue id (`CARD-005`, `CONF-001`, ...). After adding or renaming a test,
-  run `python tests/_gen_catalogue.py` and commit `TEST_PLAN.md`; the meta-test fails otherwise.
+  run `python tests/_gen_catalogue.py` and commit `tests/TEST_PLAN.md`; the meta-test fails otherwise.
 - A planned feature is a strict-xfail test marked `@notbuilt("T<task>")`. When your change makes it pass, remove the
   marker in the same pull request.
 - Golden files (`tests/golden/`) pin bytes sent to models, schemas and the public API. Regenerate them only on
   purpose (`AIM_UPDATE_GOLDEN=1`) and explain the diff.
 - Tests in the fast tier must stay fast (the CI timeout is 120 s per test, and Windows runners are slower). Anything
   that runs `audit.run_all` over many organisms or many epochs belongs in the `slow` tier (`@pytest.mark.slow`).
-- `nox -s lint` also checks import layering (`.importlinter`: core never imports settings, the CLI or the heavy
+- `nox -s lint` also checks import layering (`[tool.importlinter]` in `pyproject.toml`: core never imports settings, the CLI or the heavy
   extras) and spelling (`codespell`; add real words to `[tool.codespell]` in `pyproject.toml`).
 - Coverage gates are 85% overall, 95% each for `audit`, `card`, `spec`, `render` and `scenario`, and 90% for the
   other validity-critical modules (`noxfile.py`, on every Python); never lower a gate.
@@ -84,4 +84,4 @@ into third-party tools.
 ## Reporting bugs and security issues
 
 Bugs: open an issue with the bug template. Security issues: never in a public issue; see
-[`SECURITY.md`](SECURITY.md). Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+[`.github/SECURITY.md`](.github/SECURITY.md). Everyone follows the [Code of Conduct](.github/CODE_OF_CONDUCT.md).

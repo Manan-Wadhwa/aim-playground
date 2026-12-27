@@ -4,7 +4,7 @@ This module itself imports neither torch nor TransformerLens: `HOOK_NAMES`, `des
 `resolve_target` and `option_letters` work in any environment, and so does
 `aim_playground.mech.record` (intervention records; activation datasets read with numpy alone).
 The submodules that run a model need the ``[mech]`` extra, which lives in its own environment
-(TransformerLens 4.5 needs ``transformers<5.24``; see COMPAT.md and ``envs/mech/``):
+(TransformerLens 4.5 needs ``transformers<5.24``; see design/COMPAT.md and ``envs/mech/``):
 
 - `aim_playground.mech.tl`: boot a `TransformerBridge`, hook names, option-logit readout.
 - `aim_playground.mech.hooks`: span-limited hook functions (add, project out, cap, patch).
@@ -59,7 +59,7 @@ _NOT_RECIPIENT = ("scaffold", "options", "system")
 
 
 def design_positions(export: TokenExport) -> dict[str, int]:
-    """The four probe positions p1-p4 (defined in SPEC.md, mech block), as token indices.
+    """The four probe positions p1-p4 (defined in design/SPEC.md, mech block), as token indices.
 
     - ``p1``: last token of the recipient's name in the message header (the first ``label:*``
       span);

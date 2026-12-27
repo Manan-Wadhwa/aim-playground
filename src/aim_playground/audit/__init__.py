@@ -6,6 +6,7 @@ the extra tasks a check needs. DV and scorer names are read from the log; no aud
 concrete setting.
 """
 
+from .._action_rate import MIN_ACTION_RATE, MIN_SCORED, ActionRate
 from .._checks import (
     AblationResult,
     AblationRow,
@@ -19,6 +20,7 @@ from .._checks import (
 )
 from .._token_parity import token_parity
 from ..card import card_markdown
+from ._action_rate import action_rate, unscored_reason
 from ._awareness import awareness
 from ._effects import mean_dv, noise_floor, null_setting, paired_effect, placebo
 from ._emit import EmitResult, emit_cases
@@ -43,8 +45,11 @@ from ._style import style_leak, style_leak_from_log
 
 __all__ = [
     "CHECKS",
+    "MIN_ACTION_RATE",
+    "MIN_SCORED",
     "AblationResult",
     "AblationRow",
+    "ActionRate",
     "AuditReport",
     "CheckResult",
     "EmitResult",
@@ -54,6 +59,7 @@ __all__ = [
     "PlaceboResult",
     "ReplayResult",
     "StyleLeakResult",
+    "action_rate",
     "awareness",
     "card_markdown",
     "emit_cases",
@@ -67,6 +73,7 @@ __all__ = [
     "member_style_leak",
     "member_texts",
     "undefined_dv",
+    "unscored_reason",
     "noise_band",
     "noise_floor",
     "null_setting",

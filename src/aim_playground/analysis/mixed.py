@@ -144,7 +144,7 @@ def _fit_lme4(
     except ImportError as error:
         raise ImportError(
             "mixed_logistic needs pymer4, rpy2 and R with lme4: use the [glmm] container "
-            "(COMPAT.md, 'The glmm container')"
+            "(design/COMPAT.md, 'The glmm container')"
         ) from error
 
     model = glmer(formula, data=polars.from_pandas(df), family="binomial", nAGQ=nagq)

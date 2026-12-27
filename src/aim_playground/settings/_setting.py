@@ -11,6 +11,7 @@ from __future__ import annotations
 import inspect
 from abc import abstractmethod
 from collections.abc import Callable
+from importlib import import_module
 from importlib.metadata import entry_points
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
@@ -266,14 +267,25 @@ def get_setting(name: str) -> type[Setting]:
     Raises:
         ValueError: no setting has this name (the message lists the known names).
     """
+    _load_builtins()
     if name not in Setting.names():
         load_plugins()
     return Setting.get(name)
 
 
 def list_settings() -> list[str]:
-    """Names of every registered setting, sorted."""
+    """Names of every registered setting, sorted (the built-in ones are always among them)."""
+    _load_builtins()
     return Setting.names()
+
+
+def _load_builtins() -> None:
+    """Import the built-in settings, which registers them (a no-op once imported).
+
+    A setting registers when its module is imported, so without this the registry was empty
+    until something had imported a built-in module or `aim_playground._registry`.
+    """
+    import_module("aim_playground._registry")
 
 
 def load_plugins() -> list[str]:
@@ -283,6 +295,7 @@ def load_plugins() -> list[str]:
     entry-point names that were loaded, sorted. A plugin that fails to import raises
     `ImportError` naming the entry point, rather than leaving its settings silently missing.
     """
+    _load_builtins()
     loaded = []
     for ep in sorted(entry_points(group=PLUGIN_GROUP), key=lambda e: e.name):
         try:

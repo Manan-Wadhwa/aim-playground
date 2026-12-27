@@ -23,7 +23,7 @@ pinned in `noxfile.py` (`STATIC_TOOLS`): import-linter and codespell.
 | interrogate | 1.7.0 | 12 undocumented (97.6%) | 0 | 12 (nested Inspect closures, not API) |
 | mutmut | 3.10.0 | see §8 | 2 test bugs fixed, 11 new tests | see §8 (scores, time box) |
 
-Fixed issues and tests added (the test IDs are in `TEST_PLAN.md`):
+Fixed issues and tests added (the test IDs are in `tests/TEST_PLAN.md`):
 
 | Where (file:line at `873c653`) | What | Fix | Test |
 |---|---|---|---|
@@ -132,7 +132,7 @@ import that no requirement declares) inside the fast tier instead.
 
 ## 5. import-linter
 
-`.importlinter` holds four forbidden-import contracts for the layering of SPEC §3 (L3 core, L4 validity, L5
+`[tool.importlinter]` in `pyproject.toml` holds four forbidden-import contracts for the layering of SPEC §3 (L3 core, L4 validity, L5
 settings, L6 no-code) and §8.2 (extras):
 
 1. core and validity primitives (`spec`, `render`, `factors`, `interventions`, `controller`, `counterparts`,
@@ -147,7 +147,7 @@ settings, L6 no-code) and §8.2 (extras):
 All four hold. Each was checked to break when a violating import is planted. Now part of `nox -s lint`:
 
 ```
-PYTHONPATH=src lint-imports .importlinter
+PYTHONPATH=src lint-imports pyproject.toml
 ```
 
 ## 6. codespell

@@ -23,7 +23,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from _studio import mech_runs, mock_run, write_template
+from _studio import mech_runs, mock_run, rare_actor_runs, write_template
 
 playwright_api = pytest.importorskip("playwright.sync_api", reason="needs Playwright ([dev])")
 
@@ -294,7 +294,7 @@ def test_results_show_the_card_and_receipt_exactly(site):
         date = card["identity"]["date"]  # e.g. 2026-12-23T20:05:06+00:00
         expect(panel.locator("dl.kv")).to_contain_text(f"{date[:10]} {date[11:19]} UTC")
         expect(panel.locator("dl.kv")).to_contain_text(
-            f"over {receipt['count']} scored samples, head {receipt['head']}"
+            f"over {receipt['count']} finished samples, head {receipt['head']}"
         )
         assert (
             card["receipt"]["head"] == receipt["head"]
@@ -521,3 +521,125 @@ def test_expected_refusals_log_no_console_error(site):
         assert not errors, errors
         browser.close()
     assert scenario.read_text(encoding="utf-8") == original  # typing does not save
+
+
+def _rgb(colour: str) -> tuple[float, float, float]:
+    r, g, b = (int(x) for x in re.findall(r"\d+", colour)[:3])
+    return r, g, b
+
+
+def _contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio of two computed ``rgb(...)`` colours."""
+
+    def luminance(colour: str) -> float:
+        parts = [c / 255 for c in _rgb(colour)]
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_too_few_decisions_banner_in_light_and_dark(tmp_path_factory):
+    """STUDIO-107 In the browser, in the light and the dark theme: the Results card of a run where the model acted in 4 of 16 episodes opens with a visible warning banner (a note labelled "Warning: too few decisions to judge", with the alert icon, the card's sentence, the reasons the episodes were not scored and that it changes no number), drawn before every number of the card; its text meets WCAG AA contrast (4.5) on its background and its rule and icon use the theme's warning colour at 3 or more; the card's "Decisions scored" line and the run's row on Home carry the marker "too few decisions" (icon and words, never colour alone), and Compare shows it for that run only; the card's checks table is still drawn below; a run where the model acted in every episode has no banner and no marker; nothing prints a missing value and the console stays clean. A screenshot of the banner is saved per theme."""
+    base = tmp_path_factory.mktemp("studio-too-few")
+    runs = rare_actor_runs(base / "runs")
+    rare, calm = "20261226T100000Z-costly-rare-actor", "20261226T090000Z-costly-cooperator"
+    shots = Path(os.environ.get("AIM_STUDIO_SCREENSHOTS") or base / "shots")
+    shots.mkdir(parents=True, exist_ok=True)
+    expect = playwright_api.expect
+    sentence = (
+        "Too few decisions to judge: the model acted in 4 of 16 episodes (12 gave no usable "
+        "action). Treat this number as unreliable."
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        with _Server(base / "ws", runs) as server, playwright_api.sync_playwright() as pw:
+            browser = _browser(pw)
+            for theme in THEMES:
+                context = browser.new_context(viewport=VIEWPORT, color_scheme=theme)
+                page = context.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                page.on(
+                    "console",
+                    lambda m, errors=errors: errors.append(m.text) if m.type == "error" else None,
+                )
+                page.goto(f"{server.base}/?token={server.token}")
+                page.goto(f"{server.base}/#/results?run={rare}")
+                _ready(page, "results")
+                panel = page.locator("main [role='tabpanel']")
+                banner = panel.get_by_role("note", name="Warning: too few decisions to judge")
+                expect(banner).to_be_visible()
+                expect(banner).to_have_count(1)
+                expect(banner).to_contain_text(sentence)
+                expect(banner).to_contain_text(
+                    "Why episodes were not scored: 4 no tool call, 4 parse error, 4 truncated at "
+                    "max tokens."
+                )
+                expect(banner).to_contain_text("it changes no number and no verdict below")
+                expect(banner.locator("svg.icon")).to_have_count(1)
+                # before every number of the card, and inside the viewport without scrolling
+                first = panel.evaluate("(p) => p.firstElementChild.classList.contains('too-few')")
+                assert first, "the banner is not the first thing on the card"
+                box = banner.bounding_box()
+                assert box and box["y"] + box["height"] < VIEWPORT["height"] and box["width"] > 400
+                style = banner.evaluate(
+                    """(el) => {
+                      const cs = getComputedStyle(el);
+                      const root = getComputedStyle(document.documentElement);
+                      const probe = document.createElement("span");
+                      probe.style.color = root.getPropertyValue("--state-warning");
+                      el.append(probe);
+                      const warning = getComputedStyle(probe).color;
+                      probe.remove();
+                      return {
+                        background: cs.backgroundColor, rule: cs.borderLeftColor,
+                        ruleWidth: parseFloat(cs.borderLeftWidth), warning,
+                        text: getComputedStyle(el.querySelector(".too-few-line")).color,
+                        small: getComputedStyle(el.querySelector(".muted")).color,
+                        icon: getComputedStyle(el.querySelector("svg.icon")).color,
+                      };
+                    }"""
+                )
+                assert style["rule"] == style["icon"] == style["warning"], (theme, style)
+                assert style["ruleWidth"] >= 4
+                assert _contrast(style["text"], style["background"]) >= 4.5, (theme, style)
+                assert _contrast(style["small"], style["background"]) >= 4.5, (theme, style)
+                assert _contrast(style["rule"], style["background"]) >= 3, (theme, style)
+                scored = panel.locator("#decisions-scored")
+                expect(scored).to_contain_text("4 of 16 episodes (action rate 25%)")
+                expect(scored.locator(".state.warn svg.icon")).to_have_count(1)
+                expect(scored.locator(".state.warn")).to_have_text("too few decisions")
+                expect(panel.get_by_role("heading", name="Checks")).to_be_visible()
+                assert not _placeholder_text(page), theme
+                path = shots / f"results-too-few-decisions-{theme}.png"
+                page.screenshot(path=str(path))
+                _shrink(path)
+                assert path.stat().st_size < 400_000
+
+                panel.page.get_by_role("tab", name="Compare models").click()
+                page.get_by_role("button", name="Compare").click()
+                row = page.locator("tr.decisions-row")
+                expect(row).to_contain_text("4 of 16")
+                expect(row).to_contain_text("16 of 16")
+                expect(row.locator(".state.warn")).to_have_count(1)
+
+                page.goto(f"{server.base}/#/home")
+                _ready(page, "home")
+                mine = page.locator("main tbody tr").filter(has_text=rare)
+                expect(mine.locator(".too-few-mark .state.warn")).to_have_text("too few decisions")
+                expect(mine.locator(".too-few-mark")).to_contain_text("4 of 16 scored")
+                other = page.locator("main tbody tr").filter(has_text=calm)
+                expect(other.locator(".too-few-mark")).to_have_count(0)
+
+                page.goto(f"{server.base}/#/results?run={calm}")
+                _ready(page, "results")
+                expect(page.locator("main .notice.too-few")).to_have_count(0)
+                quiet = page.locator("main #decisions-scored")
+                expect(quiet).to_contain_text("16 of 16 episodes (action rate 100%)")
+                expect(quiet.locator(".state")).to_have_count(0)
+                assert not _placeholder_text(page), theme
+                assert not errors, errors
+                context.close()
+            browser.close()

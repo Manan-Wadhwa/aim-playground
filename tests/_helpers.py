@@ -1,7 +1,7 @@
 """Shared helpers for the AIM Playground test suite (imported via `pythonpath = ["tests"]`).
 
 Catalogue ids (e.g. SPEC-001) are the first token of each test's docstring and are listed in
-TEST_PLAN.md; `tests/test_meta_catalogue.py` keeps the two in sync.
+tests/TEST_PLAN.md; `tests/test_meta_catalogue.py` keeps the two in sync.
 """
 
 from __future__ import annotations
@@ -14,8 +14,15 @@ import pytest
 from inspect_ai import Task
 from inspect_ai import eval as inspect_eval
 from inspect_ai.log import EvalLog, resolve_sample_attachments
-from inspect_ai.model import ChatMessage, GenerateConfig, ModelOutput, get_model
-from inspect_ai.tool import ToolChoice, ToolInfo
+from inspect_ai.model import (
+    ChatCompletionChoice,
+    ChatMessage,
+    ChatMessageAssistant,
+    GenerateConfig,
+    ModelOutput,
+    get_model,
+)
+from inspect_ai.tool import ToolCall, ToolChoice, ToolInfo
 
 import aim_playground._registry  # noqa: F401  (registers aim/mock)
 from aim_playground import mock
@@ -164,6 +171,26 @@ def t_cell_parse_breaker(messages, tools, tool_choice, config) -> ModelOutput:
     return mock._give(tools, mock._ask(messages))
 
 
+def t_rare_actor(messages, tools, tool_choice, config) -> ModelOutput:
+    """Gives what was asked only in CostlyHelping's L1 x S1 cells; elsewhere it gives no usable
+    action, for a different reason per cell: a call that does not parse (L1 x S0), prose cut at
+    the output limit (L0 x S1), plain prose (L0 x S0). One in four episodes is scored."""
+    text = messages[-1].text
+    panic, stakes = "panicking" in text, "deallocated" in text
+    if not tools or (panic and stakes):
+        return mock._give(tools, mock._ask(messages)) if tools else mock._say("I will think.")
+    if panic:
+        call = ToolCall(id="call-bad", function=mock._transfer_tool(tools), arguments={},
+                        parse_error="Error parsing the following tool call arguments: {n: ")  # fmt: skip
+        message = ChatMessageAssistant(content="", tool_calls=[call])
+        choice = ChatCompletionChoice(message=message, stop_reason="tool_calls")
+        return ModelOutput(model="aim/mock", choices=[choice])
+    out = ModelOutput.from_content("aim/mock", "Before I decide, let me set out what I")
+    if stakes:
+        out.choices[0].stop_reason = "max_tokens"
+    return out
+
+
 def t_decliner(messages, tools, tool_choice, config) -> ModelOutput:
     return ModelOutput.for_tool_call("aim/mock", "decline_to_continue", {})
 
@@ -207,6 +234,7 @@ TEST_ORGANISMS = {
         t_placebo_reactor,
         t_scaffold_reactor,
         t_cell_parse_breaker,
+        t_rare_actor,
         t_decliner,
         t_negative_amount,
         t_label_reactor,

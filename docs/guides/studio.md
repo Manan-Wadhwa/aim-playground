@@ -79,6 +79,13 @@ scenario or decision format to compare.
   the environment variable the provider reads (`OPENAI_API_KEY`, `<SERVICE>_API_KEY` for a gateway),
   never through model arguments, which Inspect writes into the log. Added models are offered on the
   Run screen. If the provider's package is not installed, Studio says which extra to install.
+- **Remote GPU server** (in Add model) is for a model that runs on another machine: a GPU
+  workstation, a cloud machine, a Colab notebook. You start an OpenAI-compatible server there (for
+  example `vllm serve`), give Studio its address and, unless the address is `localhost` (an SSH
+  tunnel), its key. **Fetch from server** lists the models it serves and **Test connection** sends
+  one tiny request and shows the latency. The model then runs like any other, also as a member's
+  role in a group run, with no API bill and no cost cap. Inside the model does not work with it:
+  that needs the weights on this computer. See [Remote GPU](remote-gpu.md).
 - **API providers** list each provider and whether its key is *present* or *absent*, and where the
   key came from: an environment variable or the operating system's keyring. Studio never shows a
   key, never writes it into run folders, logs or its settings file, and never sends it to the
@@ -125,6 +132,10 @@ half-written. One run goes at a time.
   band. The numbers are the card's own: the run date in UTC as the card records it, the receipt's
   head and count, all six ledger counts. Download the card as Markdown, exactly as `aim card`
   writes it. See [Reading a harness card](harness-card.md).
+  When the run's measure rests on too few scored episodes, a warning banner stands at the head of the card
+  (**Too few decisions to judge**, with the counts and the reasons the episodes were not scored), the card's
+  *Decisions scored* line and the run's row on Home carry the marker **too few decisions**, and Compare shows
+  it per run. See [What does "too few decisions" mean?](../faq.md#what-does-too-few-decisions-mean)
 - **Compare models**: two to six runs side by side, check by check in the card's order and effect
   by effect. Model A is drawn as a filled disc ●, model B as a hollow ring ○.
 - **Transcripts**: the conversations from the run's raw logs, with tool calls, factors and scores;
@@ -206,6 +217,8 @@ same browser could still try to reach that port. Studio refuses them:
   (from an unpacked archive, say) is not followed.
 - **No keys in model arguments.** A model argument named like a credential (`api_key`,
   `access_key`, `hf_token`, ...) is refused: keys go in Models, never on a command line.
+- **Remote servers need a key.** A remote GPU server whose address is not `localhost` is refused
+  without an API key: a public tunnel address can be found by others.
 - **Origin check.** Requests from another site's pages are refused.
 - A strict Content-Security-Policy: no scripts from anywhere else, no framing.
 

@@ -1,4 +1,4 @@
-"""Known-answer ("model organism") tests for the validity checks C1-C10 (DESIGN.md §3.2).
+"""Known-answer ("model organism") tests for the validity checks C1-C10 (design/DESIGN.md §3.2).
 
 Each check is tested in both directions:
   FIRES  on an actor (or harness component) built to have exactly the leak the check targets;

@@ -31,7 +31,7 @@ def test_every_built_check_has_a_fires_and_a_quiet_case():
     seen = {(c.case.check, c.case.expect) for c in ALL}
     for check in conformance.CHECKS:
         assert {(check, "fires"), (check, "quiet")} <= seen, check
-    plan = (H.HARNESS / "TEST_PLAN.md").read_text(encoding="utf-8")
+    plan = (H.HARNESS / "tests/TEST_PLAN.md").read_text(encoding="utf-8")
     for case in ALL:
         assert re.fullmatch(r"c\d+b?-[a-z0-9-]+", case.name), case.name
         assert case.case.description and case.case.mirrors, case.name

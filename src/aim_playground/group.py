@@ -1095,7 +1095,7 @@ def _run_seed() -> int | None:
     """The run's generation seed (``--seed`` / ``GenerateConfig.seed``), if it has one.
 
     The eval's generate config is the sample's active config. Inspect has no public reader for
-    it; this is the one private import in this module, listed in COMPAT.md and guarded by the
+    it; this is the one private import in this module, listed in design/COMPAT.md and guarded by the
     canary COMPAT-020. Should it move, the main model's own config is the fallback.
     """
     try:

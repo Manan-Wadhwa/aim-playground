@@ -146,7 +146,7 @@ def probe_config(epoch: int = 1) -> GenerateConfig:
     so without this the question went out with no ``max_tokens`` while the cost cap reserved
     as if it carried ``--max-tokens`` (AUD-GROUP-30). The run's settings are the eval's
     generate config, which Inspect reads only through a private function (the one `group.py`
-    uses for the run seed: COMPAT.md, canary COMPAT-020); a ready-made `Model` does not carry
+    uses for the run seed: design/COMPAT.md, canary COMPAT-020); a ready-made `Model` does not carry
     them in its own config. Should it move, the actor model's own config is the fallback.
     """
     from ..provenance import epoch_seed

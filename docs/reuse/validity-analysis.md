@@ -1,6 +1,6 @@
 # Reuse scan: validity, analysis and observability layer (as of 2026-12-13)
 
-Scope: components for DESIGN.md §3 (C1–C10, harness card) and the planned `[analysis]` extra (mixed models,
+Scope: components for design/DESIGN.md §3 (C1–C10, harness card) and the planned `[analysis]` extra (mixed models,
 TOST, Holm/FDR, spec curve, power). Every entry below was checked against code, not only READMEs, unless marked
 **UNVERIFIED**.
 

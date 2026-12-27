@@ -106,6 +106,19 @@ class ModelSection(BaseModel):
 
     id: str
     """Hugging Face model id, e.g. ``Qwen/Qwen2.5-7B-Instruct``."""
+
+    @field_validator("id")
+    @classmethod
+    def _weights_here(cls, value: str) -> str:
+        """Refuse a model that is only reachable as a server: its weights are not here."""
+        if value.split("/", 1)[0] in ("openai-api", "vllm", "openai"):
+            raise ValueError(
+                f"{value} is a model behind a server. aim mech reads the model's activations, so "
+                "it needs the weights in this process: give the Hugging Face id (e.g. "
+                "Qwen/Qwen2.5-7B-Instruct) and run aim mech on the machine that has the GPU"
+            )
+        return value
+
     revision: str | None = None
     """Branch, tag or commit of the weights (default: the hub's default branch)."""
     dtype: Literal["float32", "bfloat16", "float16"] = "float32"

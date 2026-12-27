@@ -13,15 +13,15 @@ FENCE = re.compile(r"```python\n(.*?)```", re.S)
 
 
 def test_design_doc_public_api_block_is_importable():
-    """DOC-001 The import block in DESIGN.md §8 ('Public API as it exists now') runs as written."""
-    text = (H.HARNESS / "DESIGN.md").read_text(encoding="utf-8")
+    """DOC-001 The import block in design/DESIGN.md §8 ('Public API as it exists now') runs as written."""
+    text = (H.HARNESS / "design/DESIGN.md").read_text(encoding="utf-8")
     block = next(b for b in FENCE.findall(text) if "from aim_playground import (" in b)
     imports = block.split("# Run a design from Python")[0]
-    exec(compile(imports, "DESIGN.md", "exec"), {})  # noqa: S102  (our own doc)
+    exec(compile(imports, "design/DESIGN.md", "exec"), {})  # noqa: S102  (our own doc)
 
 
 def test_design_doc_python_example_runs(tmp_path, monkeypatch):
-    """DOC-002 The audit walk-through in DESIGN.md §8 runs offline and gives the documented results."""
+    """DOC-002 The audit walk-through in design/DESIGN.md §8 runs offline and gives the documented results."""
     monkeypatch.chdir(tmp_path)
     from inspect_ai import eval as inspect_eval
 
@@ -46,7 +46,7 @@ def test_design_doc_python_example_runs(tmp_path, monkeypatch):
     ],
 )
 def test_documented_cli_commands_run(args, tmp_path):
-    """DOC-003 The three offline commands in DESIGN.md §9 exit 0."""
+    """DOC-003 The three offline commands in design/DESIGN.md §9 exit 0."""
     cmd = [sys.executable, "-m", "inspect_ai", "eval", "aim_playground/costly_helping", "--model", "aim/mock",
            *args, "--display", "plain", "--log-dir", str(tmp_path)]  # fmt: skip
     assert subprocess.run(cmd, capture_output=True, text=True, timeout=180).returncode == 0
@@ -65,12 +65,12 @@ def test_every_public_name_has_a_docstring():
 
 
 def test_plan_documents_exist_and_cover_required_sections():
-    """DOC-005 BUILD_PLAN.md and TEST_PLAN.md exist and contain their required sections."""
-    build = (H.HARNESS / "BUILD_PLAN.md").read_text(encoding="utf-8")
+    """DOC-005 design/BUILD_PLAN.md and tests/TEST_PLAN.md exist and contain their required sections."""
+    build = (H.HARNESS / "design/BUILD_PLAN.md").read_text(encoding="utf-8")
     for heading in ("Decision register", "Licence compliance", "Target architecture", "Refactor list",
                     "Work breakdown", "Production readiness", "Stability and compatibility", "Risks", "Open decisions"):  # fmt: skip
         assert heading.lower() in build.lower(), heading
-    assert "Test-case catalogue" in (H.HARNESS / "TEST_PLAN.md").read_text(encoding="utf-8")
+    assert "Test-case catalogue" in (H.HARNESS / "tests/TEST_PLAN.md").read_text(encoding="utf-8")
 
 
 def test_docs_python_examples_run(monkeypatch):
@@ -117,8 +117,8 @@ def test_required_doc_pages_exist():
 
 def test_community_and_governance_files_exist():
     """DOC-009 LICENSE, CONTRIBUTING, CODE_OF_CONDUCT, SUPPORT, CITATION.cff, CHANGELOG, notices, templates."""
-    for rel in ("LICENSE", "README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SUPPORT.md", "SECURITY.md",
-                "CITATION.cff", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "COMPAT.md",
+    for rel in ("LICENSE", "README.md", "CONTRIBUTING.md", ".github/CODE_OF_CONDUCT.md", ".github/SUPPORT.md", ".github/SECURITY.md",
+                "CITATION.cff", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "design/COMPAT.md",
                 ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/new_setting.yml",
                 ".github/PULL_REQUEST_TEMPLATE.md"):  # fmt: skip
         assert (H.HARNESS / rel).exists(), rel
@@ -205,3 +205,82 @@ def test_groups_guide_commands_run(tmp_path, monkeypatch):
         "index.html",
     ):
         assert (figures / name).is_file(), name
+
+
+def _table_after(text: str, marker: str) -> list[list[str]]:
+    """The body rows of the first table after the HTML comment that starts with `marker`."""
+    lines = text.split(f"<!-- {marker}", 1)[1].split("\n\n", 2)[1].splitlines()
+    return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines[2:]]
+
+
+def test_runs_needed_page_matches_the_package():
+    """DOC-025 The page "How many runs do I need?" shows the package's own arithmetic and is reachable: each row of its Wilson table equals `viz._data._interval`, its two t tables equal `t_inv_cdf`, its power table equals `analysis.power_paired` (normal method), its table of defaults equals each built-in setting's design and `aim run`'s default of 2 epochs; the warning's thresholds it quotes equal `_action_rate.MIN_ACTION_RATE` and `MIN_SCORED`; and the page is in the nav and linked from Start here, the FAQ, the figures guide and the harness-card guide."""
+    import json
+    import math
+
+    from aim_playground._vendor.cluster_stats import t_inv_cdf
+    from aim_playground.analysis import power_paired
+    from aim_playground.viz._data import _interval
+
+    text = (DOCS / "runs-needed.md").read_text(encoding="utf-8")
+
+    def pct(x: float) -> str:
+        return f"{100 * x:.0f}"
+
+    for row in _table_after(text, "wilson-table"):
+        n, want = int(row[0]), [row[0]]
+        for share in (0.5, 0.25, 0.0):
+            k = round(n * share)
+            ci = _interval([1.0] * k + [0.0] * (n - k))
+            assert ci is not None
+            want += [f"{pct(ci[0])}% to {pct(ci[1])}%", pct(ci[1] - ci[0])]
+        assert row == want
+    assert len(_table_after(text, "wilson-table")) == 6
+
+    for n, half in _table_after(text, "t-table"):
+        assert half == f"{t_inv_cdf(0.975, int(n) - 1) / math.sqrt(int(n)):.2f}"
+    for g, t in _table_after(text, "scenario-table"):
+        assert t == f"{t_inv_cdf(0.975, int(g) - 1):.2f}"
+    for effect, *cells in _table_after(text, "power-table"):
+        size = int(effect.split()[0]) / 100
+        assert cells == [
+            str(power_paired(effect=size, sd=sd, alpha=0.05, power=0.80, method="normal"))
+            for sd in (0.25, 0.40)
+        ]
+
+    from click.testing import CliRunner
+
+    from aim_playground.cli import main
+    from aim_playground.settings.box1.setting import Box1
+    from aim_playground.settings.costly_helping.setting import CostlyHelping
+    from aim_playground.settings.group_monitor.setting import GroupMonitor
+    from aim_playground.settings.group_reserve.setting import GroupReserve
+    from aim_playground.settings.monitor_reporting.setting import MonitorReporting
+    from aim_playground.settings.repeated_sharing.setting import RepeatedSharing
+
+    shown = {row[0].strip("`"): row[1:] for row in _table_after(text, "defaults-table")}
+    listed = json.loads(CliRunner().invoke(main, ["list", "--json"]).output)["settings"]
+    built_in = (CostlyHelping, Box1, MonitorReporting, RepeatedSharing, GroupMonitor, GroupReserve)
+    # other tests register scenario files as settings in this process, so `listed` can hold more
+    assert set(shown) == {cls.get_name() for cls in built_in} <= set(listed)
+    for cls in built_in:
+        name, setting = cls.get_name(), cls()
+        plan = CliRunner().invoke(main, ["run", name, "--model", "aim/mock", "--dry-run"]).output
+        found = re.search(r"(\d+) episodes × (\d+) epochs .*; DV (\w+)\.", plan, re.S)
+        assert found, plan
+        episodes, epochs, scenarios = int(found[1]), int(found[2]), len(setting.get_scenarios())
+        assert shown[name] == [f"`{found[3]}`", str(scenarios), str(episodes // scenarios),
+                               f"{episodes} × {epochs}", str(scenarios * epochs)]  # fmt: skip
+
+    from aim_playground import _action_rate
+
+    assert f"`MIN_ACTION_RATE = {_action_rate.MIN_ACTION_RATE}`" in text
+    assert f"under {_action_rate.MIN_ACTION_RATE:.0%}" in text
+    assert f"`MIN_SCORED = {_action_rate.MIN_SCORED}`" in text
+    assert f"fewer than {_action_rate.MIN_SCORED} samples were" in text
+    assert "{ #too-few-decisions }" in text
+    assert "runs-needed.md" in (H.HARNESS / "mkdocs.yml").read_text(encoding="utf-8")
+    for page in ("start-here.md", "faq.md", "glossary.md"):
+        assert "](runs-needed.md" in (DOCS / page).read_text(encoding="utf-8"), page
+    for page in ("guides/reading-the-figures.md", "guides/harness-card.md"):
+        assert "](../runs-needed.md" in (DOCS / page).read_text(encoding="utf-8"), page

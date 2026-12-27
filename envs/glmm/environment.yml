@@ -3,8 +3,8 @@
 # the R packages pymer4 imports and rpy2 all come from conda-forge, and pymer4 from the
 # author's channel. Versions below are floors/pins chosen on 2026-12-15 and are UNVERIFIED
 # until the container job (`nox -s glmm`) has built this image once; record what it resolved
-# (the job prints it) in COMPAT.md. Verified locally instead: R 4.3.3 + lme4 1.1-35.1 +
-# pymer4 0.9.3 + rpy2 3.5.17 (Ubuntu packages), see COMPAT.md "[glmm]".
+# (the job prints it) in design/COMPAT.md. Verified locally instead: R 4.3.3 + lme4 1.1-35.1 +
+# pymer4 0.9.3 + rpy2 3.5.17 (Ubuntu packages), see design/COMPAT.md "[glmm]".
 name: base
 channels:
   - conda-forge

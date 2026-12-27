@@ -6,6 +6,7 @@ import math
 from collections.abc import Sequence
 from typing import Any
 
+from .._action_rate import TOO_FEW_MARK
 from ._data import Cell, Contrast, RunView, covers_zero, load_run
 from ._svg import Canvas, Figure, fmt, signed, text_width, wrap
 
@@ -529,6 +530,15 @@ def _labels(views: list[RunView]) -> list[str]:
     return [f"{n} (run {i + 1})" if names.count(n) > 1 else n for i, n in enumerate(names)]
 
 
+def _decisions_mark(view: RunView) -> str:
+    """The numbers table's ``decisions`` cell: scored of run, marked when that is too few."""
+    rate = view.action_rate()
+    if rate is None:
+        return ""
+    counts = f"{rate.scored} of {rate.episodes} scored"
+    return f"{TOO_FEW_MARK} ({counts})" if rate.too_few else counts
+
+
 def model_comparison(
     runs: Sequence[Any], *, dv: str | None = None, allow_mismatch: bool = False
 ) -> Figure:
@@ -604,8 +614,9 @@ def model_comparison(
     ax = _Axis(PAD + label_w, value_x - 20, lo, hi)
     row_h = 30.0
     table: list[tuple[str, ...]] = [
-        ("factor", "levels", "run", "effect", "95% interval", "pairs", "band")
+        ("factor", "levels", "run", "effect", "95% interval", "pairs", "band", "decisions")
     ]
+    marks = [_decisions_mark(v) for v in views]
     for key in keys:
         factor, is_placebo = key
         name = f"{factor}{' (placebo)' if is_placebo else ''}"
@@ -631,7 +642,7 @@ def model_comparison(
                     cv.text(ax.x0 + 8, cy + 4, f"not in this run (no level {', '.join(lacks)})",
                             "small it")  # fmt: skip
                     table.append((name, f"{pair[0]} → {pair[1]}", label, "not in this run", "",
-                                  "", ""))  # fmt: skip
+                                  "", "", marks[i]))  # fmt: skip
                 else:
                     _interval_mark(cv, ax, cy, got, binary, f"{label}, {factor} {got.a} → {got.b}")
                     cv.text(value_x, cy + 4, _value(got.effect, binary), "lab num")
@@ -639,7 +650,7 @@ def model_comparison(
                     table.append(
                         (name, f"{got.a} → {got.b}", label, _value(got.effect, binary),
                          _ci_text(got.ci, binary), str(got.n_pairs),
-                         "n/a" if view.band is None else f"{view.band:.3f}")
+                         "n/a" if view.band is None else f"{view.band:.3f}", marks[i])
                     )  # fmt: skip
                 y += row_h
             y += 10
@@ -664,6 +675,12 @@ def model_comparison(
         "differ because some models are noisier than others."
     )
     y = cv.lines(PAD, y + 50, wrap(note, W - 2 * PAD, 12.0), "small", 17)
+    for view, label in zip(views, labels, strict=True):
+        few = view.too_few_notice()
+        if few:
+            cv.path(f"M{fmt(PAD + 5)} {fmt(y - 3)} l5 9 h-10 z", "s-warn")
+            y = cv.lines(PAD + 16, y + 6, wrap(f"{label}: {few}", W - 2 * PAD - 16, 12.0),
+                         "small", 16)  # fmt: skip
     cv.height = y + 10
     cv.stamp(labels, any(v.mock for v in views))
     shows = (

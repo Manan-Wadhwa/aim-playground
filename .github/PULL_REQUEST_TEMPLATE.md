@@ -5,7 +5,7 @@
 ## Checklist
 
 - [ ] `nox -s tests-3.13 lint typecheck` passes locally (and `docs` if docs changed)
-- [ ] New or changed tests carry a catalogue id; `python tests/_gen_catalogue.py` was run and `TEST_PLAN.md` committed
+- [ ] New or changed tests carry a catalogue id; `python tests/_gen_catalogue.py` was run and `tests/TEST_PLAN.md` committed
 - [ ] A test this change makes pass had its `@notbuilt` marker removed
 - [ ] A new check, or a changed verdict, has a conformance case in `conformance/cases/` (fires and quiet)
 - [ ] No new long-running test in the fast tier (run_all over many organisms or epochs is `@pytest.mark.slow`)

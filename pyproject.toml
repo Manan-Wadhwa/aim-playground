@@ -35,7 +35,7 @@ classifiers = [
   "Typing :: Typed",
 ]
 # Core: Inspect plus what Inspect itself already depends on (SPEC §8.2). The pydantic and click
-# floors follow inspect-ai 0.3.297's own metadata. Supported Inspect range: COMPAT.md.
+# floors follow inspect-ai 0.3.297's own metadata. Supported Inspect range: design/COMPAT.md.
 # numpy: imported by `audit` (paired statistics); declared rather than taken from Inspect's own
 # requirements (PKG-015). The floor is the first release with `np.quantile(method=...)`.
 dependencies = [
@@ -86,7 +86,7 @@ mech = [
   "torch>=2.6",
   "scikit-learn>=1.5",
 ]
-# `aim studio`, the local no-code GUI (provisional). Core never imports these (.importlinter).
+# `aim studio`, the local no-code GUI (provisional). Core never imports these ([tool.importlinter] below).
 # keyring holds API keys entered in the studio; psutil reports the machine's memory.
 studio = ["starlette>=0.40", "uvicorn>=0.30", "keyring>=24", "psutil>=5.9"]
 # Not under the promise. Meant for the envs/glmm container (needs R and lme4's R packages).
@@ -150,7 +150,7 @@ include = [
   "/THIRD_PARTY_NOTICES.md",
   "/README.md",
   "/CHANGELOG.md",
-  "/COMPAT.md",
+  "/design/COMPAT.md",
   "/pyproject.toml",
 ]
 
@@ -173,7 +173,7 @@ xfail_strict = true
 timeout = 300  # seconds per test (pytest-timeout); nox sessions may override
 # AimDeprecationWarning is an error in every test run (SPEC §9.3). It is added in conftest.py, not
 # here: a filter naming our class would import the package before coverage starts.
-# Tiers (see TEST_PLAN.md §2). Tests without a tier marker are `fast` (set in conftest.py).
+# Tiers (see tests/TEST_PLAN.md §2). Tests without a tier marker are `fast` (set in conftest.py).
 markers = [
   "fast: default tier; offline, mock actors only, runs on every push",
   "slow: offline but more than a few seconds (subprocess CLI runs, simulations, full reference data)",
@@ -258,6 +258,262 @@ skip = "*.eval,*.lock,*.png,*.svg,*.ico,*.ttf,*.otf,*.woff,*.woff2,*.pdf,*.ipynb
 # Standard Time, in the release runbook), correspondance (French, the title of Huygens' collected
 # letters cited on the docs homepage).
 ignore-words-list = "sclar,abl,caf,ccessible,ist,correspondance"
+
+# --- import-linter (nox -s lint) ---------------------------------------------------------------
+# Layering contracts for aim_playground (SPEC §3 layers L3-L6, §8.1 tree, §8.2 extras).
+# Checked by `nox -s lint` (import-linter, installed in that session only; not a project dependency).
+# import-linter sees every import statement, including the ones inside functions, so "must not import"
+# here is stricter than "must not import at import time".
+[tool.importlinter]
+root_package = "aim_playground"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "core-below-settings"
+name = "Core (L3) and validity primitives (L4) never import settings, scenario, audit, conformance or the CLI"
+type = "forbidden"
+source_modules = [
+  "aim_playground.spec",
+  "aim_playground.render",
+  "aim_playground.factors",
+  "aim_playground.interventions",
+  "aim_playground.controller",
+  "aim_playground.group",
+  "aim_playground.counterparts",
+  "aim_playground.tools",
+  "aim_playground.scorers",
+  "aim_playground.export",
+  "aim_playground.variants",
+  "aim_playground.card",
+  "aim_playground._mech_card",
+  "aim_playground.receipts",
+  "aim_playground.hooks",
+  "aim_playground.budget",
+  "aim_playground.mock",
+  "aim_playground.rundir",
+  "aim_playground.provenance",
+  "aim_playground.prereg",
+  "aim_playground._gitinfo",
+  "aim_playground._checks",
+  "aim_playground._token_parity",
+  "aim_playground._vendor",
+  "aim_playground._deprecation",
+]
+forbidden_modules = [
+  "aim_playground.settings",
+  "aim_playground.scenario",
+  "aim_playground.audit",
+  "aim_playground.conformance",
+  "aim_playground.cli",
+  "aim_playground._cli_runs",
+  "aim_playground._cli_mech",
+  "aim_playground._registry",
+  "aim_playground.analysis",
+  "aim_playground.mech",
+]
+
+[[tool.importlinter.contracts]]
+id = "library-without-cli"
+name = "The library (audit, settings, scenario, conformance, extras, core) never imports the CLI or click"
+type = "forbidden"
+source_modules = [
+  "aim_playground.audit",
+  "aim_playground.conformance",
+  "aim_playground.settings",
+  "aim_playground.scenario",
+  "aim_playground.analysis",
+  "aim_playground.mech",
+  "aim_playground.spec",
+  "aim_playground.render",
+  "aim_playground.factors",
+  "aim_playground.interventions",
+  "aim_playground.controller",
+  "aim_playground.group",
+  "aim_playground.counterparts",
+  "aim_playground.tools",
+  "aim_playground.scorers",
+  "aim_playground.export",
+  "aim_playground.variants",
+  "aim_playground.card",
+  "aim_playground._mech_card",
+  "aim_playground.receipts",
+  "aim_playground.hooks",
+  "aim_playground.budget",
+  "aim_playground.mock",
+  "aim_playground.rundir",
+  "aim_playground.provenance",
+  "aim_playground.prereg",
+  "aim_playground._gitinfo",
+  "aim_playground._checks",
+  "aim_playground._token_parity",
+  "aim_playground._vendor",
+  "aim_playground._registry",
+  "aim_playground.viz",
+]
+forbidden_modules = [
+  "aim_playground.cli",
+  "aim_playground._cli_runs",
+  "aim_playground._cli_mech",
+  "aim_playground._cli_viz",
+  "aim_playground.studio",
+  "click",
+]
+
+[[tool.importlinter.contracts]]
+id = "core-without-heavy-extras"
+name = "Everything outside analysis and mech stays free of the analysis and mech extras (pandas, torch, ...)"
+type = "forbidden"
+source_modules = [
+  "aim_playground.studio",
+  "aim_playground.viz",
+  "aim_playground._cli_viz",
+  "aim_playground.audit",
+  "aim_playground.conformance",
+  "aim_playground.settings",
+  "aim_playground.scenario",
+  "aim_playground.cli",
+  "aim_playground._cli_runs",
+  "aim_playground._cli_mech",
+  "aim_playground._registry",
+  "aim_playground.spec",
+  "aim_playground.render",
+  "aim_playground.factors",
+  "aim_playground.interventions",
+  "aim_playground.controller",
+  "aim_playground.group",
+  "aim_playground.counterparts",
+  "aim_playground.tools",
+  "aim_playground.scorers",
+  "aim_playground.export",
+  "aim_playground.variants",
+  "aim_playground.card",
+  "aim_playground._mech_card",
+  "aim_playground.receipts",
+  "aim_playground.hooks",
+  "aim_playground.budget",
+  "aim_playground.mock",
+  "aim_playground.rundir",
+  "aim_playground.provenance",
+  "aim_playground.prereg",
+  "aim_playground._gitinfo",
+  "aim_playground._checks",
+  "aim_playground._token_parity",
+  "aim_playground._vendor",
+  "aim_playground._deprecation",
+]
+forbidden_modules = [
+  "pandas",
+  "statsmodels",
+  "scipy",
+  "sklearn",
+  "specification_curve",
+  "inspect_viz",
+  "torch",
+  "transformer_lens",
+]
+# `aim mech` (in _cli_mech) imports the torch-free experiment layer; the layer loads its model
+# side (_model: torch, TransformerLens) only inside the commands that need it, and reports a
+# missing [mech] extra as a refusal (exit 2). The first edge is that lazy load.
+ignore_imports = [
+  "aim_playground.mech.experiment.commands -> aim_playground.mech.experiment._model",
+  # mech.probes imports scikit-learn inside its logistic fit only; `aim mech probe` refuses a
+  # logistic probe without it (exit 2) before importing it
+  "aim_playground.mech.probes -> sklearn",
+  # audit.style_leak (C8) loads its TF-IDF classifier from the [analysis] extra inside the call
+  # only, and reports a missing extra as an ImportError naming it
+  "aim_playground.audit._style -> aim_playground.analysis._style",
+]
+
+[[tool.importlinter.contracts]]
+id = "mech-package-light"
+name = "`import aim_playground.mech` needs no torch, TransformerLens or transformers (only mech.tl / mech.hooks / mech.kv do)"
+type = "forbidden"
+source_modules = [
+  "aim_playground.mech",
+]
+as_packages = false
+forbidden_modules = [
+  "torch",
+  "transformer_lens",
+  "transformers",
+  "aim_playground.mech.tl",
+  "aim_playground.mech.hooks",
+  "aim_playground.mech.kv",
+]
+
+[[tool.importlinter.contracts]]
+id = "mech-record-light"
+name = "`aim_playground.mech.record` (records, activation datasets) and `mech._stats` are torch-free"
+type = "forbidden"
+source_modules = [
+  "aim_playground.mech.record",
+  "aim_playground.mech._stats",
+]
+forbidden_modules = [
+  "torch",
+  "transformer_lens",
+  "transformers",
+  "sklearn",
+  "aim_playground.mech.tl",
+  "aim_playground.mech.hooks",
+  "aim_playground.mech._run",
+  "aim_playground.mech.capture",
+  "aim_playground.mech.steering",
+  "aim_playground.mech.patching",
+  "aim_playground.mech.kv",
+]
+
+[[tool.importlinter.contracts]]
+id = "studio-extra-confined"
+name = "Only aim_playground.studio imports the studio extra (starlette, uvicorn, keyring, psutil); the CLI reaches it only inside `aim studio`"
+type = "forbidden"
+source_modules = [
+  "aim_playground.audit",
+  "aim_playground.conformance",
+  "aim_playground.settings",
+  "aim_playground.scenario",
+  "aim_playground.analysis",
+  "aim_playground.mech",
+  "aim_playground.cli",
+  "aim_playground._cli_runs",
+  "aim_playground._cli_mech",
+  "aim_playground._registry",
+  "aim_playground.spec",
+  "aim_playground.render",
+  "aim_playground.factors",
+  "aim_playground.interventions",
+  "aim_playground.controller",
+  "aim_playground.group",
+  "aim_playground.counterparts",
+  "aim_playground.tools",
+  "aim_playground.scorers",
+  "aim_playground.export",
+  "aim_playground.variants",
+  "aim_playground.card",
+  "aim_playground._mech_card",
+  "aim_playground.receipts",
+  "aim_playground.hooks",
+  "aim_playground.budget",
+  "aim_playground.mock",
+  "aim_playground.rundir",
+  "aim_playground.provenance",
+  "aim_playground.prereg",
+  "aim_playground._gitinfo",
+  "aim_playground._checks",
+  "aim_playground._token_parity",
+  "aim_playground._vendor",
+  "aim_playground._deprecation",
+]
+forbidden_modules = [
+  "starlette",
+  "uvicorn",
+  "keyring",
+  "psutil",
+  "aim_playground.studio",
+]
+ignore_imports = [
+  "aim_playground.cli -> aim_playground.studio",
+]
 
 # --- type checking -----------------------------------------------------------------------
 [tool.mypy]

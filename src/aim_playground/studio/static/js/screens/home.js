@@ -1,4 +1,4 @@
-import { api, h, verdictBadge, stateTag, when, errorBox, pathText, exampleBadge } from "../ui.js";
+import { api, h, verdictBadge, stateTag, when, errorBox, pathText, exampleBadge, tooFewTag } from "../ui.js";
 
 function checksCell(run) {
   if (run.status === "stopped") return stateTag("warn", "stopped before the end");
@@ -6,8 +6,11 @@ function checksCell(run) {
   if (!run.has_card) return stateTag("none", run.kind === "mech" ? "mech run" : "no card");
   const open = run.no_verdict_checks ?? [];
   const note = open.length ? h("div", { class: "small muted" }, `no verdict: ${open.join(", ")}`) : null;
-  if (!run.failed_checks || run.failed_checks.length === 0) return [verdictBadge(true), note];
-  return [stateTag("fail", `failed: ${run.failed_checks.join(", ")}`), note];
+  // the measure rests on too few scored episodes (the card's action rate): a marker in the row
+  const few = run.action_rate?.too_few ? h("div", { class: "too-few-mark" }, tooFewTag(run.action_rate),
+    h("span", { class: "small muted" }, ` ${run.action_rate.scored} of ${run.action_rate.episodes} scored`)) : null;
+  if (!run.failed_checks || run.failed_checks.length === 0) return [verdictBadge(true), note, few];
+  return [stateTag("fail", `failed: ${run.failed_checks.join(", ")}`), note, few];
 }
 
 const HOME_ROWS = 50;

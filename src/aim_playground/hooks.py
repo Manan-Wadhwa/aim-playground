@@ -84,7 +84,7 @@ def tools_sha256(tools: list[ToolInfo]) -> str:
 
 def _all_hooks() -> list[Hooks]:
     # Inspect has no public way to enumerate registered hooks. This is the one private import in
-    # this module; it is listed in COMPAT.md and guarded by the canary COMPAT-017.
+    # this module; it is listed in design/COMPAT.md and guarded by the canary COMPAT-017.
     from inspect_ai.hooks._hooks import get_all_hooks
 
     return list(get_all_hooks())

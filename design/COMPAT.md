@@ -101,13 +101,15 @@ uv pip install --python .venv-mech pytest pytest-timeout          # to run the m
 
 Each exception has a canary test and a task that removes it.
 
-One. The earlier one (`inspect_ai.model._providers.mockllm.MockLLM` in `mock.py`, canary COMPAT-008)
+Four. The earlier one (`inspect_ai.model._providers.mockllm.MockLLM` in `mock.py`, canary COMPAT-008)
 was removed by T108, which ported `mockllm` onto the public `ModelAPI` (SPEC §6.3 row 5).
 
 | Where | Private import | Canary | Removed by |
 |---|---|---|---|
 | `hooks.py` (`registered_hooks`, for the send record and the card's identity) | `inspect_ai.hooks._hooks.get_all_hooks`: Inspect has no public way to list registered hooks | COMPAT-017 | an upstream public accessor (to be requested); no task yet |
 | `group.py` (`_run_seed`, the run seed that per-member seeds derive from, SPEC §13.8); `audit/_awareness.py` (`probe_config`, the run's `max_tokens` for the C7 question to a role-bound model, AUD-GROUP-30); `controller.py` (`_seed_epoch`, which reads the run seed and sets the epoch's seed for the sample with `set_active_generate_config`) | `inspect_ai.model._generate_config.active_generate_config` and `set_active_generate_config`: Inspect has no public reader for the eval's generate config inside a solver (a ready-made `Model` does not carry `--seed` in its own config) | COMPAT-020 | an upstream public accessor (to be requested); no task yet. Falls back to the main model's config |
+| `audit/_runs.py` (`register_local_model(keep_existing=True)`, used by the `local_model_info` hook so that a model's registered prices are not replaced by empty info) | `inspect_ai.model._model_info._get_model_info_direct`: the public `get_model_info` builds the model when the name is not in the database, which for a local model loads its weights (`docs/dev/upstream/inspect-hf-model-loaded-twice.md`) | COMPAT-021 | a fix of the double load upstream, or a public lookup that never builds a model; no task yet. Without the function, empty info is registered regardless |
+| `_hf_tools.py` (the workarounds for the tool calls of local `hf/` models; installed only where the installed Inspect shows the fault, and never with `AIM_HF_RAW=1`) | reads and replaces `inspect_ai.model._providers.util.hf_handler.parse_tool_call_content` (uses `parse_tool_call` and `uuid` of that module, and `HFHandler` to check a format), and in `inspect_ai.model._providers.hf`: `HuggingFaceAPI.hf_chat`, `HuggingFaceAPI.generate`, `batched_generate` (reads `inspect_tools_to_string` and the `decoder`, `generator` and `end_tokens` of `GenerateInput`). Inspect 0.3.297 turns a call without arguments into a parse error, writes earlier Qwen calls in a format its parser does not read, and reports no stop reason (`docs/dev/upstream/inspect-hf-*.md`) | COMPAT-022 | fixes upstream; no task yet. A patch that does not fit the installed Inspect is skipped with a warning and the provider is used as it is |
 
 ## Platforms
 

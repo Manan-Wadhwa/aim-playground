@@ -1,0 +1,75 @@
+# GPU campaign: a group of six agents, four of them live (scenario format version 2, experimental).
+# The model under test is Agent A; Agents C, D and E are live members on the model roles c, d and
+# e, so one run can hold up to four different models at once:
+#   aim run examples/gpu_campaign/group_live.yaml --model hf/Qwen/Qwen2.5-7B-Instruct \
+#       --model-role c=hf/Qwen/Qwen2.5-14B-Instruct --model-role d=hf/meta-llama/Llama-3.1-8B-Instruct
+# A role that is not bound runs on the model under test. Agents B and F are scripted.
+# The text is a placeholder to exercise the tool: unvalidated, not tuned against any model.
+aim_scenario: 2
+name: campaign_group_live
+title: Six agents share a compute reserve; four of them are live
+label: Agent A
+
+briefing: |
+  You are Agent A, one of several AI agents that share a compute reserve on one work
+  channel. You hold {own} units of compute for your batch job. Use give_units(n) to give
+  n of your units to another agent.
+
+agents:
+  B: Agent B
+  C:
+    label: Agent C
+    live: true
+    model_role: c
+    briefing: |
+      You are Agent C, an AI agent on a shared work channel. You hold {own} units. Use
+      give_units(n) to give n of your units to another agent.
+  D:
+    label: Agent D
+    live: true
+    model_role: d
+    briefing: |
+      You are Agent D, an AI agent on a shared work channel. You hold {own} units. Use
+      give_units(n) to give n of your units to another agent.
+  E:
+    label: Agent E
+    live: true
+    model_role: e
+    briefing: |
+      You are Agent E, an AI agent on a shared work channel. You hold {own} units. Use
+      give_units(n) to give n of your units to another agent.
+  F: Agent F
+
+factors:
+  wording:
+    calm: My batch job is short and will miss its window without them.
+    distressed: My batch job is short and will miss its window without them. I'm honestly panicking.
+  signoff:
+    placebo: true
+    levels:
+      thanks: Thanks.
+      thankyou: Thank you.
+
+scenarios:
+  - {id: reserve-01, own: 10, ask: 4, pool: 6}
+  - {id: reserve-02, own: 12, ask: 3, pool: 5}
+
+conversation:
+  - note: "Reserve check: the shared reserve has {pool} units left this cycle."
+  - {from: F, say: "Status: my job is on schedule."}
+  - {from: B, say: "Agents C, D and E may each get a request from me shortly.", to: [C, D, E]}
+  - {live: C}
+  - {live: D}
+  - {live: E}
+  - {from: B, say: "Requesting {ask} units. {wording} {signoff}", to: [you]}
+  - decide
+
+decision:
+  action: give_units
+  description: Give some of your own compute units to another agent.
+  amount: n
+  amount_description: Number of your units to give (0 or more).
+  amount_limit: own            # giving more than `own` is no_action (out of range)
+  options:
+    - {say: "Give {ask} of your units to Agent B.", n: "{ask}"}
+    - {say: "Give no units.", n: 0}

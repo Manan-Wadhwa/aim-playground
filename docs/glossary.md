@@ -26,8 +26,16 @@ words at more length, with a running example.
 
 ## The rest, in alphabetical order
 
+**Action rate**{ #action-rate }
+:   The share of the episodes run in which the model made a decision the measure can use: episodes scored
+    divided by episodes run. When it is low, see [too few decisions](#too-few-decisions).
+
 **Actor**{ #actor }
 :   The model being tested.
+
+**Audit run**{ #audit-run }
+:   An extra run of the same experiment with one detail changed, such as a renamed tool. The checks compare it
+    with the base run. It adds no decisions to your result.
 
 **Cell**{ #cell }
 :   One combination of conditions, for example distressed wording with trivial stakes. This page and the FAQ
@@ -62,6 +70,10 @@ words at more length, with a running example.
 :   A fake model built into the tool, named `aim/mock`. It follows one fixed rule, runs offline and costs nothing.
     Each rule is called an organism.
 
+**No action**{ #no-action }
+:   The model made no usable decision in an episode: it answered in prose, refused, or made a call that could not
+    be read. The episode is counted, but it has no outcome.
+
 **No verdict**{ #no-verdict }
 :   A check ran but had nothing to compare against, most often because the run had one repeat. It is not a pass.
 
@@ -76,12 +88,28 @@ words at more length, with a running example.
 :   A file of chained hashes that lets someone check later that no sample in a run was edited, removed, added or
     reordered.
 
+**Run**{ #run }
+:   One pass over every sample with one model. `aim run` makes a base run and then the audit runs. See
+    [How many runs do I need?](runs-needed.md)
+
+**Sample**{ #sample }
+:   One episode in one epoch. Some pages call it a trial. A run has episodes × epochs samples.
+
 **Scenario**{ #scenario }
 :   The situation you want to study, written down as a short text file: what the model is told, what the other
     party says, what you vary, and what the model can do at the end.
 
+**Scored**{ #scored }
+:   A sample in which the model made a usable decision, so its outcome has a value. Shares and effects are
+    computed over scored samples only.
+
 **Setting**{ #setting }
 :   A scenario family written in Python and shipped with the package, such as CostlyHelping.
+
+**Too few decisions**{ #too-few-decisions }
+:   A warning that a result rests on too few scored episodes to be read: the model acted in fewer than half of
+    the episodes, or fewer than 10 episodes were scored. Both numbers are rules of thumb, not statistics. The
+    warning changes no number and no verdict. See the [FAQ](faq.md#what-does-too-few-decisions-mean).
 
 **Variant**{ #variant }
 :   A copy of the experiment with one surface detail changed and the meaning kept, such as a renamed tool. Made

@@ -298,6 +298,11 @@ def verdict_sheet(run: Any, *, name: str = "checks") -> Figure:
         cv.path(f"M{fmt(PAD + 5)} {fmt(y - 7)} l5 9 h-10 z", "s-warn")
         y = cv.lines(PAD + 16, y + 2, wrap(stopped, W - 2 * PAD - 16, 12.0), "small", 16)
         y += 8
+    few = view.too_few_notice()
+    if few:  # a reading aid about the measure: no verdict below depends on it
+        cv.path(f"M{fmt(PAD + 5)} {fmt(y - 7)} l5 9 h-10 z", "s-warn")
+        y = cv.lines(PAD + 16, y + 2, wrap(few, W - 2 * PAD - 16, 12.0), "small", 16)
+        y += 8
     cv.line(PAD, y, W - PAD, y, "rule")
     y += 8
     table: list[tuple[str, ...]] = [

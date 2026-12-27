@@ -204,8 +204,8 @@ def test_controller_refuses_server_side_tools(run):
 
 
 def test_security_policy_and_supply_chain_files_exist():
-    """SEC-014 SECURITY.md, dependabot config and a locked dev environment are committed."""
-    for rel in ("SECURITY.md", ".github/dependabot.yml", "uv.lock"):
+    """SEC-014 .github/SECURITY.md, dependabot config and a locked dev environment are committed."""
+    for rel in (".github/SECURITY.md", ".github/dependabot.yml", "uv.lock"):
         assert (H.HARNESS / rel).exists(), rel
 
 

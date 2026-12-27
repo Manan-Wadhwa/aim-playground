@@ -5,9 +5,9 @@ Each test asserts the correct behaviour and is a strict xfail on the audited com
 
 from __future__ import annotations
 
-import configparser
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -110,7 +110,7 @@ def test_figure_and_studio_give_parity_the_same_verdict(logs):
 
 
 def test_catalogue_is_what_its_generator_writes(monkeypatch):
-    """AUD-DESIGN-071 Regenerating TEST_PLAN.md section 7 changes nothing in the rows of the existing tests."""
+    """AUD-DESIGN-071 Regenerating tests/TEST_PLAN.md section 7 changes nothing in the rows of the existing tests."""
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
     sys.modules.pop("_gen_catalogue", None)
     import _gen_catalogue as gen
@@ -140,7 +140,6 @@ def test_docs_describe_the_seed_model_argument(tmp_path):
 
 def test_import_contracts_cover_viz():
     """AUD-DESIGN-081 The contract 'everything outside analysis and mech stays free of extras' lists viz."""
-    config = configparser.ConfigParser()
-    config.read(ROOT / ".importlinter", encoding="utf-8")
-    section = config["importlinter:contract:core-without-heavy-extras"]
-    assert "aim_playground.viz" in section["source_modules"].split()
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    contracts = {c["id"]: c for c in config["tool"]["importlinter"]["contracts"]}
+    assert "aim_playground.viz" in contracts["core-without-heavy-extras"]["source_modules"]

@@ -89,5 +89,5 @@ Code: MIT. Scenario stimuli: CC BY 4.0. Code taken from other projects keeps its
 
 ## Release
 
-The current release is `0.1.1`, published on 26 December 2026. Every change is in the
+The current release is `0.2.0`, published on 27 December 2026. Every change is in the
 [changelog](changelog.md).

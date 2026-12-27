@@ -3,7 +3,7 @@
 ## Supported versions
 
 AIM Playground is beta software. Only the latest commit on `main` and, once tagged, the latest release receive security
-fixes. The supported Python and Inspect versions are in [`COMPAT.md`](COMPAT.md).
+fixes. The supported Python and Inspect versions are in [`design/COMPAT.md`](../design/COMPAT.md).
 
 ## What counts as a vulnerability here
 
@@ -17,7 +17,7 @@ The package is a research harness with stub tools only (SPEC §5.5). In scope, f
 - a vulnerable locked dependency (`uv.lock`) that affects how the harness is used.
 
 Known limits that are documented are not vulnerabilities: see "What AIM Playground does not do" in the
-[README](README.md#what-aim-playground-does-not-do) (for instance, an unsigned receipt can be recomputed by
+[README](../README.md#what-aim-playground-does-not-do) (for instance, an unsigned receipt can be recomputed by
 whoever edits the log).
 
 ## Reporting a vulnerability
