@@ -20,7 +20,7 @@ repos:
         args: ["--fix"]
         types_or: [python, pyi]
       - id: ruff-format
-        types_or: [python, pyi]  # never reformat the signature blocks in SPEC.md and DESIGN.md
+        types_or: [python, pyi]  # never reformat the signature blocks in design/SPEC.md and design/DESIGN.md
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:

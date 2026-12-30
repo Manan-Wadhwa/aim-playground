@@ -250,6 +250,10 @@ What each check detects, and its limits, is explained in the [leak catalogue](..
         - style_leak_from_log
         - token_parity
         - mean_dv
+        - action_rate
+        - unscored_reason
+        - MIN_ACTION_RATE
+        - MIN_SCORED
         - register_check
         - list_checks
         - emit_cases
@@ -277,6 +281,7 @@ How to read a card is explained in [Reading a harness card](../guides/harness-ca
         - DesignSection
         - ParitySection
         - EffectRow
+        - ActionRate
         - KnownLimit
         - ReceiptSection
         - card_json_schema

@@ -44,7 +44,7 @@ ALLOWED = (
 
 # Large files reviewed and kept (path glob, reason).
 LARGE_OK = (
-    ("uv.lock", "the committed lockfile (COMPAT.md)"),
+    ("uv.lock", "the committed lockfile (design/COMPAT.md)"),
     ("brand/*.png", "brand sheets and social preview images"),
 )
 

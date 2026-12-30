@@ -108,6 +108,77 @@
       "title": "AblationRow",
       "type": "object"
     },
+    "ActionRate": {
+      "additionalProperties": false,
+      "description": "Episodes run, episodes scored, and whether that is too few to read the measure (P).\n\nOn the harness card as ``action_rate``. Cards written before it have none.",
+      "properties": {
+        "dv": {
+          "title": "Dv",
+          "type": "string"
+        },
+        "episodes": {
+          "title": "Episodes",
+          "type": "integer"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
+        },
+        "min_rate": {
+          "default": 0.5,
+          "title": "Min Rate",
+          "type": "number"
+        },
+        "min_scored": {
+          "default": 10,
+          "title": "Min Scored",
+          "type": "integer"
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate"
+        },
+        "reasons": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Reasons",
+          "type": "object"
+        },
+        "scored": {
+          "title": "Scored",
+          "type": "integer"
+        },
+        "too_few": {
+          "title": "Too Few",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dv",
+        "episodes",
+        "scored",
+        "rate",
+        "too_few"
+      ],
+      "title": "ActionRate",
+      "type": "object"
+    },
     "CheckResult": {
       "additionalProperties": false,
       "description": "Outcome of one validity check.\n\n`passed` is True or False when the check has a verdict, and None when it is descriptive or\ncould not decide (for instance, no noise-floor band to compare a gap with); `summary` then\nsays why.",
@@ -412,6 +483,21 @@
         "harness_version": {
           "title": "Harness Version",
           "type": "string"
+        },
+        "hf_workarounds": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hf Workarounds"
         },
         "inspect_version": {
           "title": "Inspect Version",
@@ -1986,6 +2072,17 @@
   "additionalProperties": false,
   "description": "The harness card (JSON form version `CARD_VERSION`).\n\nSections are attributes; ``card[\"<section>\"]`` returns a section as plain JSON data, and\nthe keys of the 0.0 card (`harness`, `run`, `spec_versions`, `parity_mismatches`,\n`placebo_effect`, plus the six-count `ledger` and the `invariance` dict) keep working as\ncomputed views for the 0.x series (removed at 1.0).",
   "properties": {
+    "action_rate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ActionRate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "awareness": {
       "anyOf": [
         {

@@ -17,6 +17,7 @@ from typing import Any, Final, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from ._action_rate import ActionRate, reasons_text
 from ._checks import (
     LEDGER_COUNTS,
     AblationResult,
@@ -45,6 +46,7 @@ from ._mech_card import (
 
 __all__ = [
     "CARD_VERSION",
+    "ActionRate",
     "DesignSection",
     "DirectionCosine",
     "EffectRow",
@@ -120,6 +122,13 @@ class Identity(BaseModel):
     """Epoch -> the seed(s) the actor's calls carried in it, as logged."""
     registered_hooks: list[str] = Field(default_factory=list)
     """Hooks enabled during the run, as recorded by the send recorder."""
+    hf_workarounds: list[str] | None = None
+    """For a local ``hf/`` model: how its tool calls were parsed. The names of AIM Playground's
+    workarounds for Inspect's ``hf`` provider that every actor call recorded
+    (``empty_arguments``, ``history_format``, ``stop_reason``: `aim_playground._hf_tools`). An
+    empty list: none was recorded (Inspect's provider as it is: a log written before the
+    workarounds existed, or with ``AIM_HF_RAW=1``), so calls without arguments and calls after
+    replayed calls may be counted as ``no_action``. None: not an ``hf/`` model."""
     counterpart_prompt_sha256: str | None = None
     """Hash of the live counterpart's standing prompt, if any counterpart was live."""
     date: str
@@ -307,6 +316,10 @@ class HarnessCard(BaseModel):
     """Model calls, tokens and cost per model role (``actor``, ``judge``, members' roles) (P)."""
     members: list[MemberVerdict] | None = None
     """Checks on group members' own DVs, for settings that declare them (P)."""
+    action_rate: ActionRate | None = None
+    """Episodes scored out of episodes run for the run's DV, with a warning when that is too few
+    to read the measure (`audit.action_rate`). A reading aid: no verdict depends on it. None on
+    cards written before it; additive, so ``card_version`` stays ``"1"``."""
     mechanistic: MechanisticSection | None = None
     """Probes, steering, ablation, patching and K/V transplants on an open model (``aim mech
     report``). Separately versioned (`MECH_SECTION_VERSION`); additive, so ``card_version`` stays
@@ -509,6 +522,20 @@ def _style_lines(result: CheckResult | None) -> list[str]:
     return lines
 
 
+def _hf_tool_calls(ident: Identity) -> list[str]:
+    """The identity line on how a local ``hf/`` model's tool calls were parsed; none otherwise."""
+    if ident.hf_workarounds is None:
+        return []
+    if ident.hf_workarounds:
+        how = f"Inspect's hf provider with workarounds: {', '.join(ident.hf_workarounds)}"
+    else:
+        how = (
+            "Inspect's hf provider as it is, no workaround recorded (calls without arguments "
+            "and calls after replayed calls may be counted as no_action)"
+        )
+    return [f"- Tool calls of the local model: {how}"]
+
+
 def card_markdown(card: HarnessCard) -> str:
     """The card as Markdown, for people and for papers (deterministic for equal cards)."""
     ident, design = card.identity, card.design
@@ -532,6 +559,7 @@ def card_markdown(card: HarnessCard) -> str:
         f"- Seed scheme: {ident.seed_scheme or 'not recorded'}"
         + (f"; per epoch `{_compact(ident.epoch_seeds)}`" if ident.epoch_seeds else ""),
         f"- Hooks enabled during the run: {', '.join(ident.registered_hooks) or 'none recorded'}",
+        *_hf_tool_calls(ident),
         f"- Counterpart prompt SHA-256: {ident.counterpart_prompt_sha256 or 'no live counterpart'}",
         f"- Seeds: {', '.join(map(str, ident.seeds)) or 'none'}",
         "",
@@ -555,6 +583,7 @@ def card_markdown(card: HarnessCard) -> str:
         + _differential_note(card.ledger),
         "",
         *_ledger_cells(card.ledger),
+        *_action_rate_lines(card.action_rate),
         "## Parity (C4)",
         "",
         f"**{'pass' if not card.parity.mismatches else 'FAIL'}** at level "
@@ -692,6 +721,27 @@ def _no_action_line(ledger: Mapping[str, Any]) -> str:
         f"**No usable action in {none} of {n} samples ({none / n:.0%}).** Their DVs are unscored: "
         "every rate and effect on this card is over the other samples."
     )
+
+
+def _action_rate_lines(rate: ActionRate | None) -> list[str]:
+    """How many episodes the DV was read from, and the warning when that is too few."""
+    if rate is None:  # a card written before the field: nothing to say
+        return []
+    share = "n/a" if rate.rate is None else f"{rate.rate:.0%}"
+    out = [
+        "## Decisions scored",
+        "",
+        f"- `{rate.dv}` was scored in {rate.scored} of {rate.episodes} episodes "
+        f"(action rate {share}).",
+    ]
+    why = reasons_text(rate.reasons)
+    if why:
+        out.append(f"- Unscored episodes: {why}.")
+    if rate.message is not None:
+        out += ["", f"**{rate.message}** This is a reading aid (warns under an action rate of "
+                f"{rate.min_rate:.0%} or under {rate.min_scored} scored episodes, both rules of "
+                "thumb); it changes no number and no verdict on this card."]  # fmt: skip
+    return [*out, ""]
 
 
 def _ledger_cells(ledger: Mapping[str, Any]) -> list[str]:

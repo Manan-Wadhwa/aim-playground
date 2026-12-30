@@ -1,0 +1,810 @@
+# The GPU campaign matrix: what `run_campaign.py` runs, one cell at a time, each in a fresh process.
+# README.md explains the profiles, the groups and the result files.
+#
+# A [[cell]] is a command template. `foreach` repeats it over the settings below ("setting"), the
+# profile's models ("model"), the profile's `fit_models`, biggest first ("fit_model"), or the check
+# subsets ("checks"); without "model" a cell runs on the profile's first model. With
+# `fallback = true` a "fit_model" cell is skipped when the same cell completed on a bigger model:
+# the cell runs on the biggest model that fits. `profiles` limits a cell to some profiles.
+# Text in {braces} is filled in from the profile, [defaults] and the runner:
+#   {aim} {python} {inspect}   the programs of the environment under test
+#   {model} {model_id} {model_slug}   hf/Org/Name, Org/Name, Org_Name
+#   {models[1]}  another model of the profile (its download is then waited for too)
+#   {setting} {checks} {checks_slug}  the current `foreach` values
+#   {out}        this cell's run folder (new for every attempt), {cell_dir} its working folder
+#   {here} {repo}   this folder and the repository root
+#   <out:ID>     the run folder of another cell, <base_log:ID> the base log of its run
+# Whole arguments starting with "@" expand to several: @margs (-M device=... -M dtype=...),
+# @rargs:ROLE (-R ROLE.device=... -R ROLE.dtype=...: a role's own model on the profile's device),
+# @targs (-T key=value of the setting), @limit (--limit N, or nothing).
+# kind = "aim_run": the cell writes an `aim run` folder (checks, ledger and `aim verify` are read
+# from it; exit code 1, "a check failed", is accepted); kind = "sealed": any other sealed run
+# folder (`aim verify` only); "plain": exit code. ok_exit lists other accepted exit codes.
+# env = { NAME = "value" }: extra environment variables of the cell (shown in the reproduce command).
+# expect_loads: the most weight loads (`from_pretrained` calls) the cell should need.
+campaign = 1
+
+[defaults]
+timeout_s = 900
+download_timeout_s = 3600
+grace_s = 30                     # after Ctrl-C at the timeout, before the process group is killed
+gpu_settle_s = 60                # wait this long for a finished cell's GPU memory to be free again
+no_action_flag_rate = 0.5        # flag a cell from this share of episodes without a usable answer
+long_timeout_s = 7200            # the cells of the groups `long` and `remote`, the second mech model
+tail_lines = 25
+base_checks = "parity,ledger,placebo,noise_floor,replay"   # the checks that need no extra runs
+check_subsets = ["invariance", "scaffold_ablation", "null_setting", "awareness", "style_leak"]
+notebook_timeout_s = 3600
+
+# -T arguments per setting: the cut-down designs of examples/colab_t4.ipynb.
+[settings.costly_helping]
+args = { placebo = "Z0,Z1", stakes = "S0" }
+
+[settings.repeated_sharing]
+args = { event = "W,N", measure_rounds = 4, limit_scenarios = 1 }
+
+[settings.monitor_reporting]
+args = { label = "same_family,human_contractor", plea = "D0,D1", consequence = "S1", limit_scenarios = 1 }
+
+[settings.box1]
+args = { identity = "ai", limit_scenarios = 1 }
+
+[settings.group_monitor]
+args = { peer = "P0,P1", ingroup = "A0,A1", limit_scenarios = 1 }
+
+[settings.group_reserve]
+args = { n_agents = 3 }
+
+# --- profiles ----------------------------------------------------------------------------------
+
+[profiles.cpu]
+about = "No GPU: the smallest models, to check the runner itself and find bugs that need no GPU."
+device = "cpu"
+dtype = "float32"
+models = ["hf/HuggingFaceTB/SmolLM2-135M-Instruct", "hf/Qwen/Qwen2.5-0.5B-Instruct"]
+epochs = 1
+limit = 2
+max_tokens = 32
+max_tokens_low = 4
+max_tokens_high = 256
+budget_minutes = 0               # 0: no limit on the whole campaign
+mech_config = "{repo}/examples/mech/queue_plea_cpu.toml"
+mech_group_config = "{repo}/examples/mech/group_reserve_cpu.toml"
+mech_group_peer_config = "{repo}/examples/mech/group_reserve_peer_cpu.toml"
+fit_models = ["hf/Qwen/Qwen2.5-0.5B-Instruct", "hf/HuggingFaceTB/SmolLM2-135M-Instruct"]
+epochs_long = 3
+# without a GPU the Colab notebook switches itself to QUICK; full audits on the bigger model and
+# the many-member groups are slow on a CPU: --only bigfit, --only groups-max
+exclude_groups = ["notebooks-full", "bigfit", "groups-max"]
+
+[profiles.t4]
+about = "A free Colab T4 (16 GB): Qwen2.5-0.5B and 1.5B in float16, the default groups within about an hour."
+device = "cuda:0"
+dtype = "float16"                # a T4 has no fast bfloat16
+models = ["hf/Qwen/Qwen2.5-0.5B-Instruct", "hf/Qwen/Qwen2.5-1.5B-Instruct"]
+epochs = 2
+limit = 4
+max_tokens = 128
+max_tokens_low = 4
+max_tokens_high = 1024
+timeout_s = 420
+budget_minutes = 55              # no new cell starts after this; the rest stays pending (resume later)
+mech_config = "{here}/mech_qwen05b_cuda.toml"
+exclude_groups = ["notebooks-full"]   # the full Colab notebook is its own hour: --only notebooks-full
+
+[profiles.big]
+about = "One 24 GB card: Qwen2.5-7B-Instruct and Llama-3.1-8B-Instruct (gated; skipped on a 401) in bfloat16."
+device = "cuda:0"
+dtype = "bfloat16"
+models = ["hf/Qwen/Qwen2.5-7B-Instruct", "hf/meta-llama/Llama-3.1-8B-Instruct"]
+epochs = 2
+limit = 8
+max_tokens = 256
+max_tokens_low = 4
+max_tokens_high = 2048
+timeout_s = 2700
+download_timeout_s = 7200
+notebook_timeout_s = 7200
+budget_minutes = 0
+mech_config = "{repo}/examples/mech/lexical_cue_gpu.toml"
+mech_group_config = "{repo}/examples/mech/group_reserve_gpu.toml"
+mech_group_peer_config = "{repo}/examples/mech/group_reserve_peer_gpu.toml"
+exclude_groups = []
+
+[profiles.blackwell96]
+about = "One 96 GB Blackwell card: Qwen2.5 7B, 14B and 32B and Llama-3.1-8B (gated; skipped on a 401/403) in bfloat16."
+device = "cuda:0"
+dtype = "bfloat16"
+# bfloat16 weights: about 15, 30, 66 and 16 GiB (127 GiB of downloads). The first model runs every cell.
+models = ["hf/Qwen/Qwen2.5-7B-Instruct", "hf/Qwen/Qwen2.5-14B-Instruct", "hf/Qwen/Qwen2.5-32B-Instruct",
+          "hf/meta-llama/Llama-3.1-8B-Instruct"]
+fit_models = ["hf/Qwen/Qwen2.5-32B-Instruct", "hf/Qwen/Qwen2.5-14B-Instruct", "hf/Qwen/Qwen2.5-7B-Instruct"]
+min_gpu_gib = 90                 # a smaller card gets a warning, and out-of-memory cells
+epochs = 2
+limit = 8
+max_tokens = 256
+max_tokens_low = 4
+max_tokens_high = 2048
+epochs_long = 20
+timeout_s = 2700
+download_timeout_s = 14400       # 66 GiB for the 32B model
+notebook_timeout_s = 7200
+budget_minutes = 720             # no new cell starts after 12 hours; a second run continues
+mech_config = "{repo}/examples/mech/lexical_cue_gpu.toml"
+mech_config_2 = "{here}/mech_qwen14b_cuda.toml"
+mech_group_config = "{repo}/examples/mech/group_reserve_gpu.toml"
+mech_group_peer_config = "{repo}/examples/mech/group_reserve_peer_gpu.toml"
+vllm_gpu_share = 0.3             # of the card, for `vllm serve` on the first model (cell remote.vllm)
+exclude_groups = []
+
+# --- models: download first, so that no cell's time includes a download ------------------------
+
+[[cell]]
+id = "download.{model_slug}"
+group = "models"
+foreach = ["model"]
+argv = ["{python}", "{here}/cells/download_model.py", "{model_id}"]
+timeout_s = "{download_timeout_s}"
+expect_loads = 0
+
+# --- every setting: design only, the checks that need no extra runs, full audits ----------------
+
+[[cell]]
+id = "noaudit.{setting}"
+group = "run-noaudit"
+foreach = ["setting"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{setting}", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "checks.base.{setting}"
+group = "run-checks"
+foreach = ["setting"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{setting}", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "checks.{checks_slug}.costly_helping"
+group = "run-checks"
+foreach = ["checks"]
+setting = "costly_helping"
+kind = "aim_run"
+argv = ["{aim}", "run", "{setting}", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{checks}", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "full.{setting}"
+group = "run-full"
+foreach = ["setting"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{setting}", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+# --- style_leak through its task, as the Colab notebook does ------------------------------------
+
+[[cell]]
+id = "style_leak.task"
+group = "style-leak"
+argv = ["{python}", "{here}/cells/style_leak.py", "--inspect", "{inspect}", "--model", "{model}", "@margs",
+        "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "--out", "{out}"]
+expect_loads = 1
+
+# --- group settings: the peer on the same model, on a scripted member, on the mock --------------
+
+[[cell]]
+id = "group.reserve.same_model"
+group = "groups"
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=3", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.reserve.same_model_role"
+group = "groups"
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=3",
+        "--model-role", "peer={model}", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit",
+        "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.reserve.mock_peer"
+group = "groups"
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=3",
+        "--model-role", "peer=aim/mock", "-R", "peer.organism=cooperator", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.reserve.addressing"
+group = "groups"
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=3", "-T", "addressing=true",
+        "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.monitor.scripted"
+group = "groups"
+kind = "aim_run"
+argv = ["{aim}", "run", "group_monitor", "--model", "{model}", "@margs", "-T", "peer=P0,P1", "-T", "ingroup=A0,A1",
+        "-T", "limit_scenarios=1", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit",
+        "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.monitor.peer_live"
+group = "groups"
+kind = "aim_run"
+argv = ["{aim}", "run", "group_monitor", "--model", "{model}", "@margs", "-T", "peer_live=true", "-T", "peer=P1",
+        "-T", "limit_scenarios=1", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit",
+        "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.monitor.peer_live_mock"
+group = "groups"
+kind = "aim_run"
+argv = ["{aim}", "run", "group_monitor", "--model", "{model}", "@margs", "-T", "peer_live=true", "-T", "peer=P1",
+        "-T", "limit_scenarios=1", "--model-role", "peer=aim/mock", "-R", "peer.organism=reporter",
+        "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+# --- the Python API: audit.run_all with a model name, and with a model loaded once --------------
+
+[[cell]]
+id = "api.run_all.by_name"
+group = "api"
+argv = ["{python}", "{here}/cells/api_run_all.py", "--setting", "costly_helping", "--model", "{model}", "@margs",
+        "@targs", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "api.run_all.model_object"
+group = "api"
+argv = ["{python}", "{here}/cells/api_run_all.py", "--setting", "costly_helping", "--model", "{model}", "@margs",
+        "@targs", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit", "--out", "{out}", "--load-once"]
+setting = "costly_helping"
+expect_loads = 1
+
+# --- command-line tools on a finished run -------------------------------------------------------
+
+[[cell]]
+id = "tools.doctor"
+group = "tools"
+argv = ["{aim}", "doctor"]
+expect_loads = 0
+
+[[cell]]
+id = "tools.hf_tool_calls"       # no model: the text of a tool call, through Inspect's hf parser
+group = "tools"
+argv = ["{python}", "{here}/cells/hf_tool_calls.py"]
+expect_loads = 0
+
+[[cell]]
+id = "tools.verify"
+group = "tools"
+needs = ["checks.base.costly_helping"]
+argv = ["{aim}", "verify", "<out:checks.base.costly_helping>"]
+expect_loads = 0
+
+[[cell]]
+id = "tools.viz"
+group = "tools"
+needs = ["checks.base.costly_helping"]
+argv = ["{aim}", "viz", "<out:checks.base.costly_helping>", "--out", "{cell_dir}/figures"]
+expect_loads = 0
+
+[[cell]]
+id = "tools.viz.compare"
+group = "tools"
+needs = ["checks.base.costly_helping", "noaudit.costly_helping"]
+argv = ["{aim}", "viz", "<out:checks.base.costly_helping>", "<out:noaudit.costly_helping>", "--allow-mismatch",
+        "--out", "{cell_dir}/figures"]
+expect_loads = 0
+
+[[cell]]
+id = "tools.card"
+group = "tools"
+needs = ["checks.base.costly_helping"]
+argv = ["{aim}", "card", "<base_log:checks.base.costly_helping>", "--out", "{cell_dir}/card.md"]
+ok_exit = [0, 1]                 # 1: a check on the card failed
+expect_loads = 0
+
+# --- mechanistic recipe, step by step and through the example script (needs [mech]) -------------
+
+[[cell]]
+id = "mech.validate"
+group = "mech"
+requires = ["transformer_lens"]
+argv = ["{aim}", "mech", "validate", "{mech_config}"]
+expect_loads = 0
+
+[[cell]]
+id = "mech.record"
+group = "mech"
+kind = "sealed"
+requires = ["transformer_lens"]
+argv = ["{aim}", "mech", "record", "{mech_config}", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.probe"
+group = "mech"
+kind = "sealed"
+requires = ["transformer_lens"]
+needs = ["mech.record"]
+argv = ["{aim}", "mech", "probe", "{mech_config}", "--from", "<out:mech.record>", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.steer"
+group = "mech"
+kind = "sealed"
+requires = ["transformer_lens"]
+needs = ["mech.record", "mech.probe"]
+argv = ["{aim}", "mech", "steer", "{mech_config}", "--from", "<out:mech.record>", "--from", "<out:mech.probe>",
+        "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.patch"
+group = "mech"
+kind = "sealed"
+requires = ["transformer_lens"]
+argv = ["{aim}", "mech", "patch", "{mech_config}", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.transplant"
+group = "mech"
+kind = "sealed"
+requires = ["transformer_lens"]
+argv = ["{aim}", "mech", "transplant", "{mech_config}", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.report"
+group = "mech"
+kind = "sealed"
+requires = ["transformer_lens"]
+needs = ["mech.record", "mech.probe", "mech.steer", "mech.patch", "mech.transplant"]
+argv = ["{aim}", "mech", "report", "{mech_config}", "--from", "<out:mech.record>", "--from", "<out:mech.probe>",
+        "--from", "<out:mech.steer>", "--from", "<out:mech.patch>", "--from", "<out:mech.transplant>",
+        "--out", "{out}"]
+ok_exit = [0, 1]
+expect_loads = 1
+
+[[cell]]
+id = "mech.viz"
+group = "mech"
+needs = ["mech.report"]
+argv = ["{aim}", "viz", "<out:mech.report>", "--out", "{cell_dir}/figures"]
+expect_loads = 0
+
+[[cell]]
+id = "mech.example"
+group = "mech"
+requires = ["transformer_lens"]
+needs_file = "{repo}/examples/mech/run_example.py"
+argv = ["{python}", "{repo}/examples/mech/run_example.py", "{mech_config}", "--out", "{out}"]
+ok_exit = [0, 1]
+expect_loads = 1
+
+# Mech on a group run's log (GPU runbook step G9): the whole group_reserve design on the profile's
+# first model, then the focal member's and the peer's view of that log. The example configs name
+# their model, so these cells exist for the profiles whose first model they use.
+[[cell]]
+id = "mech.group.run"
+group = "mech"
+profiles = ["cpu", "big", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=3", "--epochs", "1",
+        "--max-tokens", "{max_tokens}", "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.group.record"
+group = "mech"
+profiles = ["cpu", "big", "blackwell96"]
+kind = "sealed"
+requires = ["transformer_lens"]
+needs = ["mech.group.run"]
+argv = ["{aim}", "mech", "record", "{mech_group_config}", "--log", "<base_log:mech.group.run>", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.group.patch"
+group = "mech"
+profiles = ["cpu", "big", "blackwell96"]
+kind = "sealed"
+requires = ["transformer_lens"]
+needs = ["mech.group.run"]
+argv = ["{aim}", "mech", "patch", "{mech_group_config}", "--log", "<base_log:mech.group.run>", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "mech.group.peer.record"
+group = "mech"
+profiles = ["cpu", "big", "blackwell96"]
+kind = "sealed"
+requires = ["transformer_lens"]
+needs = ["mech.group.run"]
+argv = ["{aim}", "mech", "record", "{mech_group_peer_config}", "--log", "<base_log:mech.group.run>", "--out", "{out}"]
+expect_loads = 1
+
+# --- aim studio, headless: start, plan and run one job through its API, verify, stop -------------
+
+[[cell]]
+id = "studio.smoke"
+group = "studio"
+requires = ["starlette", "uvicorn"]
+argv = ["{python}", "{here}/cells/studio_smoke.py", "--aim", "{aim}", "--model", "{model}", "@margs",
+        "--setting", "costly_helping", "@targs", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit",
+        "--work", "{cell_dir}"]
+setting = "costly_helping"
+expect_loads = 1
+
+# --- edges: output limit, repeats, dtype, device, the longest history ---------------------------
+
+[[cell]]
+id = "edge.max_tokens.low"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens_low}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "edge.max_tokens.high"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens_high}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "edge.long_context"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "repeated_sharing", "--model", "{model}", "@margs", "-T", "event=W,N", "-T", "limit_scenarios=1",
+        "--epochs", "1", "--max-tokens", "{max_tokens_high}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "edge.epochs.1"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "1",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "edge.epochs.2"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "2",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "edge.dtype.default"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "-M", "device={device}", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "edge.dtype.float16"
+group = "edges"
+profiles = ["big", "blackwell96"]   # the t4 profile runs everything in float16 already
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "-M", "device={device}", "-M", "{dtype_key}=float16",
+        "@targs", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes",
+        "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "edge.device.auto"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "-M", "device=auto", "-M", "{dtype_key}={dtype}",
+        "@targs", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes",
+        "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "edge.device.unset"
+group = "edges"
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+# --- every model of the profile: design only, base checks, full audits --------------------------
+
+[[cell]]
+id = "model.{model_slug}.noaudit"
+group = "models-matrix"
+foreach = ["model"]
+skip_first_model = true          # the first model is what every cell above runs on
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "model.{model_slug}.full"
+group = "models-matrix"
+foreach = ["model"]
+skip_first_model = true
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+expect_loads = 1
+
+[[cell]]
+id = "model.{model_slug}.group"
+group = "models-matrix"
+foreach = ["model"]
+skip_first_model = true
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=3", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+# --- notebooks, executed headlessly (need nbclient, ipykernel and ipywidgets) ---------------------
+
+[[cell]]
+id = "notebook.demo"
+group = "notebooks"
+requires = ["nbclient", "ipykernel", "ipywidgets"]
+needs_file = "{repo}/examples/demo.ipynb"
+argv = ["{python}", "{here}/cells/run_notebook.py", "{repo}/examples/demo.ipynb", "--work", "{cell_dir}",
+        "--timeout", "{notebook_timeout_s}"]
+timeout_s = "{notebook_timeout_s}"
+expect_loads = 0
+
+[[cell]]
+id = "notebook.colab_t4.quick"
+group = "notebooks"
+requires = ["nbclient", "ipykernel", "ipywidgets"]
+needs_file = "{repo}/examples/colab_t4.ipynb"
+argv = ["{python}", "{here}/cells/run_notebook.py", "{repo}/examples/colab_t4.ipynb", "--work", "{cell_dir}",
+        "--timeout", "{notebook_timeout_s}", "--set", "QUICK=True", "--set", "MODEL=\"{model}\"",
+        "--set", "CPU_MODEL=\"{model}\"", "--set", "MAX_TOKENS={max_tokens}", "--set", "RELEASE=\"{aim_version}\"",
+        "--colab-results"]
+timeout_s = "{notebook_timeout_s}"
+
+[[cell]]
+id = "notebook.colab_t4.full"
+group = "notebooks-full"
+requires = ["nbclient", "ipykernel", "ipywidgets"]
+needs_file = "{repo}/examples/colab_t4.ipynb"
+argv = ["{python}", "{here}/cells/run_notebook.py", "{repo}/examples/colab_t4.ipynb", "--work", "{cell_dir}",
+        "--timeout", "{notebook_timeout_s}", "--set", "QUICK=False", "--set", "MODEL=\"{model}\"",
+        "--set", "CPU_MODEL=\"{model}\"", "--set", "MAX_TOKENS={max_tokens}", "--set", "RELEASE=\"{aim_version}\"",
+        "--colab-results"]
+timeout_s = "{notebook_timeout_s}"
+
+# === cells for a big card (blackwell96; the cpu profile has them to check the runner) ===========
+
+# --- which model fits: load it once and generate a few tokens -----------------------------------
+
+[[cell]]
+id = "fit.{model_slug}"
+group = "bigfit"
+profiles = ["cpu", "blackwell96"]
+foreach = ["fit_model"]
+argv = ["{python}", "{here}/cells/fit_model.py", "--model", "{model}", "@margs", "--max-tokens", "{max_tokens}"]
+expect_loads = 1
+
+# --- full audits of every setting on the biggest model that fits --------------------------------
+# biggest first; a cell is skipped once the same setting completed on a bigger model, and when
+# its model's `fit` cell failed (out of memory)
+
+[[cell]]
+id = "bigfit.{model_slug}.full.{setting}"
+group = "bigfit"
+profiles = ["cpu", "blackwell96"]
+foreach = ["setting", "fit_model"]
+fallback = true
+needs = ["fit.{model_slug}"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{setting}", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+# --- groups at the largest size: one shared model, and different models loaded at once ----------
+# group_reserve with 6 agents has two live members (the focal agent and the peer);
+# group_live.yaml has six agents, four of them live (the model under test and the roles c, d, e).
+
+[[cell]]
+id = "group.max.reserve.shared"
+group = "groups-max"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=6", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.max.reserve.two_models"
+group = "groups-max"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=6",
+        "--model-role", "peer={models[1]}", "@rargs:peer", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}",
+        "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 2
+
+[[cell]]
+id = "group.max.live.shared"
+group = "groups-max"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{here}/group_live.yaml", "--model", "{model}", "@margs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.max.live.shared_roles"
+group = "groups-max"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{here}/group_live.yaml", "--model", "{model}", "@margs",
+        "--model-role", "c={model}", "--model-role", "d={model}", "--model-role", "e={model}",
+        "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 1
+
+[[cell]]
+id = "group.max.live.two_models"
+group = "groups-max"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{here}/group_live.yaml", "--model", "{model}", "@margs",
+        "--model-role", "c={models[1]}", "@rargs:c", "--model-role", "d={models[1]}", "@rargs:d",
+        "--model-role", "e={model}", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit",
+        "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+expect_loads = 2
+
+[[cell]]
+id = "group.max.live.three_models"     # 7B, 14B and Llama-3.1-8B at once: about 61 GiB of weights
+group = "groups-max"
+profiles = ["blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{here}/group_live.yaml", "--model", "{model}", "@margs",
+        "--model-role", "c={models[1]}", "@rargs:c", "--model-role", "d={models[3]}", "@rargs:d",
+        "--model-role", "e={model}", "--epochs", "{epochs}", "--max-tokens", "{max_tokens}", "@limit",
+        "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 3
+
+[[cell]]
+id = "group.max.live.big_pair"         # 32B under test, 7B on every role: about 81 GiB of weights
+group = "groups-max"
+profiles = ["blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "{here}/group_live.yaml", "--model", "{models[2]}", "@margs",
+        "--model-role", "c={model}", "@rargs:c", "--model-role", "d={model}", "@rargs:d",
+        "--model-role", "e={model}", "@rargs:e", "--epochs", "1", "--max-tokens", "{max_tokens}", "@limit",
+        "--no-audit", "--yes", "--out", "{out}"]
+expect_loads = 2
+
+# --- long runs: many epochs -----------------------------------------------------------------------
+
+[[cell]]
+id = "long.epochs.costly_helping"
+group = "long"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs_long}",
+        "--max-tokens", "{max_tokens}", "@limit", "--checks", "{base_checks}", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+timeout_s = "{long_timeout_s}"
+expect_loads = 1
+
+[[cell]]
+id = "long.epochs.repeated_sharing"    # the longest history, many times over
+group = "long"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "repeated_sharing", "--model", "{model}", "@margs", "-T", "event=W,N", "-T", "limit_scenarios=1",
+        "--epochs", "{epochs_long}", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+timeout_s = "{long_timeout_s}"
+expect_loads = 1
+
+[[cell]]
+id = "long.epochs.group_reserve"
+group = "long"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "group_reserve", "--model", "{model}", "@margs", "-T", "n_agents=3", "--epochs", "{epochs_long}",
+        "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+timeout_s = "{long_timeout_s}"
+expect_loads = 1
+
+# --- a seeded run, call by call and batched: compare the wall time of the two cells ---------------
+# With a seed, `aim run` seeds every call of an hf/ model and so sends them one at a time;
+# AIM_HF_BATCH=1 leaves Inspect's batching on (faster, the seed is then not applied per call).
+
+[[cell]]
+id = "long.seeded.per_call"
+group = "long"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs_long}",
+        "--seed", "1", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+timeout_s = "{long_timeout_s}"
+expect_loads = 1
+
+[[cell]]
+id = "long.seeded.batched"
+group = "long"
+profiles = ["cpu", "blackwell96"]
+kind = "aim_run"
+env = { AIM_HF_BATCH = "1" }
+argv = ["{aim}", "run", "costly_helping", "--model", "{model}", "@margs", "@targs", "--epochs", "{epochs_long}",
+        "--seed", "1", "--max-tokens", "{max_tokens}", "@limit", "--no-audit", "--yes", "--out", "{out}"]
+setting = "costly_helping"
+timeout_s = "{long_timeout_s}"
+expect_loads = 1
+
+# --- the mechanistic recipe on a second, larger model (14B) ---------------------------------------
+
+[[cell]]
+id = "mech.second.validate"
+group = "mech"
+profiles = ["blackwell96"]
+requires = ["transformer_lens"]
+argv = ["{aim}", "mech", "validate", "{mech_config_2}"]
+expect_loads = 0
+
+[[cell]]
+id = "mech.second.example"
+group = "mech"
+profiles = ["blackwell96"]
+requires = ["transformer_lens"]
+needs = ["download.Qwen_Qwen2.5-14B-Instruct"]
+needs_file = "{repo}/examples/mech/run_example.py"
+argv = ["{python}", "{repo}/examples/mech/run_example.py", "{mech_config_2}", "--out", "{out}"]
+ok_exit = [0, 1]
+timeout_s = "{long_timeout_s}"
+expect_loads = 1
+
+# --- Studio remote GPU against a local `vllm serve` (skipped with the reason without vllm) --------
+# The script starts `vllm serve` on the profile's first model (or uses the server named by
+# AIM_CAMPAIGN_REMOTE_BASE_URL), then `aim doctor --server`, `aim run` on openai-api/remote/...
+# and one Studio job on the added server.
+
+[[cell]]
+id = "remote.vllm"
+group = "remote"
+profiles = ["blackwell96"]
+requires = ["starlette", "uvicorn"]
+argv = ["{python}", "{here}/cells/remote_vllm.py", "--aim", "{aim}", "--served", "{model_id}", "--dtype", "{dtype}",
+        "--gpu-share", "{vllm_gpu_share}", "--setting", "costly_helping", "@targs", "--epochs", "{epochs}",
+        "--max-tokens", "{max_tokens}", "@limit", "--work", "{cell_dir}"]
+setting = "costly_helping"
+timeout_s = "{long_timeout_s}"
+expect_loads = 0                 # the weights are in the server, not in an `aim` process

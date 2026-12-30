@@ -12,5 +12,6 @@ regexes = [
   '''aimtest''',
   '''aimREVIEWplanted''',                          # tests/audit_review_0_1_1: a bare planted key (AUD-REV-001/050)                                   # tests/security, tests/hygiene: sk-*-aimtest-*, hf_aimtest*
   '''Bearer abcdefghijk123''',                     # provenance.redact_text doctest
-  '''SmolLM2-135M-Instruct tokenizer files''',     # tests/_gen_catalogue.py: a description, not a key
+  '''SmolLM2-135M-Instruct tokenizer files''',
+  '''YOUR-LONG-RANDOM-KEY''',                      # docs/guides/remote-gpu.md: a placeholder the reader replaces     # tests/_gen_catalogue.py: a description, not a key
 ]

@@ -37,14 +37,14 @@ the visibility of the existing repository. Two decisions stay with the maintaine
 | F8 | Study background | `docs/research/` (8 files, `f334da7`) | Literature review written for the study, framed by its hypotheses | **Removed** (§3) |
 | F9 | Vision and strategy | `pages/vision.html` (`f334da7`) | Vision and plan page with strategy content | **Removed** (§3) |
 | F10 | Study design inside reuse scans | `docs/reuse/settings-scenarios.md`, `docs/reuse/interp-tooling.md` (`f334da7`) | Mapped every candidate onto the study's experiments | **Removed** (§3). The two neutral scans (`agent-harness-control.md`, `validity-analysis.md`) are kept and scrubbed (F14) |
-| F11 | Strategy lines in design docs | `SPEC.md` §5 (release table), §6.7, §10, §11.1, §11.2; `BUILD_PLAN.md` header, §0, §3, §4 (stage headings, T210, later-stage dates), §5.13, §6.1, §7, §8; `DESIGN.md` header, §2, §7, §12, §13, §14, §15 | Publication-timing decisions, outreach demos and a named contact, a plan for contacting the Box 1 authors, the maintainer's schedule and other commitments, the study's timeline, decisions about the study | **Rewritten** to neutral engineering text. DESIGN §14 (study timeline) and §15 (open study questions) are replaced by a pointer to SPEC §11; BUILD_PLAN §8 keeps only the decided engineering questions |
-| F12 | Study labels in code and tests | docstrings in `interventions.py`, `counterparts/strategies.py`, `settings/costly_helping/`, `settings/repeated_sharing/` (incl. `data/stimuli.yaml`); test docstrings and section names in `tests/_gen_catalogue.py`; `TEST_PLAN.md` | References to the study's experiment and arm numbering and to the removed design document | **Rewritten** to describe the setting or arm itself; `TEST_PLAN.md` regenerated |
+| F11 | Strategy lines in design docs | `design/SPEC.md` §5 (release table), §6.7, §10, §11.1, §11.2; `design/BUILD_PLAN.md` header, §0, §3, §4 (stage headings, T210, later-stage dates), §5.13, §6.1, §7, §8; `design/DESIGN.md` header, §2, §7, §12, §13, §14, §15 | Publication-timing decisions, outreach demos and a named contact, a plan for contacting the Box 1 authors, the maintainer's schedule and other commitments, the study's timeline, decisions about the study | **Rewritten** to neutral engineering text. DESIGN §14 (study timeline) and §15 (open study questions) are replaced by a pointer to SPEC §11; BUILD_PLAN §8 keeps only the decided engineering questions |
+| F12 | Study labels in code and tests | docstrings in `interventions.py`, `counterparts/strategies.py`, `settings/costly_helping/`, `settings/repeated_sharing/` (incl. `data/stimuli.yaml`); test docstrings and section names in `tests/_gen_catalogue.py`; `tests/TEST_PLAN.md` | References to the study's experiment and arm numbering and to the removed design document | **Rewritten** to describe the setting or arm itself; `tests/TEST_PLAN.md` regenerated |
 | F13 | Study-specific numbers in a test | `tests/analysis/test_analysis_stats.py`, ANA-002 | The test recomputed the study's own power calculation | **Changed** to a textbook example of the same formula (SD .5, effect .2, alpha .05 two-sided, power .80, n = 49). It still checks that the closed-form paired power formula is applied correctly |
-| F14 | Internal paths | `SPEC.md` (how to read claims), `docs/reuse/agent-harness-control.md`, `docs/reuse/validity-analysis.md`, `brand/huygens/make_huygens.py`, `brand/goblet-runner-up/make_goblet.py` | Absolute paths into a session scratch area and the local clone directory | **Rewritten**: upstream URLs in the docs; the brand scripts read the font folder from `AIM_BRAND_FONTS` (default `fonts/`) |
+| F14 | Internal paths | `design/SPEC.md` (how to read claims), `docs/reuse/agent-harness-control.md`, `docs/reuse/validity-analysis.md`, `brand/huygens/make_huygens.py`, `brand/goblet-runner-up/make_goblet.py` | Absolute paths into a session scratch area and the local clone directory | **Rewritten**: upstream URLs in the docs; the brand scripts read the font folder from `AIM_BRAND_FONTS` (default `fonts/`) |
 | F15 | Internal paths (kept) | `tests/conftest.py` (Box 1 data fallback path) | A generic container path used as a fallback after the `AIM_BOX1_REPO` variable | **Removed** for `0.1.0a1`: the tests read `AIM_BOX1_REPO` only (CI sets it; `docs/box1.md` shows how) |
 | F16 | Maintainer's private notes repository | history and tree | No path, name or content of it found | None |
 | F17 | Unprofessional or embarrassing content | history and tree | Nothing offensive found. "Pitch" wording in `docs/related-tools.md` | **Rewritten** |
-| F18 | Private-repository wording | `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `GOVERNANCE.md`, `docs/index.md`, CI workflows | Instructions written for a private repository (report through an assigned issue, invited contributors only, "pre-alpha", a promised contact address) | **Rewritten** for a public repository: GitHub private vulnerability reporting; status "alpha"; no e-mail address |
+| F18 | Private-repository wording | `.github/SECURITY.md`, `.github/CODE_OF_CONDUCT.md`, `.github/SUPPORT.md`, `.github/GOVERNANCE.md`, `docs/index.md`, CI workflows | Instructions written for a private repository (report through an assigned issue, invited contributors only, "pre-alpha", a promised contact address) | **Rewritten** for a public repository: GitHub private vulnerability reporting; status "alpha"; no e-mail address |
 | F19 | Disabled public-only workflows | `.github/workflows/codeql.yml`, `scorecard.yml`, `ci.yml` (nightly) | Triggers commented out while private; action SHAs marked unverified | **Enabled.** Every action SHA was checked against its upstream release tag with `git ls-remote` (annotated tags dereferenced). CodeQL and Scorecard keep their `if: !private` guard, so they do nothing before the flip |
 | F20 | Binary metadata | `brand/**/*.png`, golden logs | No text chunks in the PNGs; the golden logs hold no host, path or e-mail | None |
 | F21 | Private commit ids in files | `tests/golden/logs/manifest.json`, `CHANGELOG.md` | Two short commit ids of the private history label the golden logs | Kept as provenance labels; they will not resolve in the public repository (harmless) |
@@ -73,10 +73,10 @@ git -C /path/to/aim-playground archive main docs/EXPERIMENT_DESIGN.md docs/ROADM
   | tar -x -C projects/aim-playground/private-archive
 ```
 
-The pre-cleanup versions of `SPEC.md`, `DESIGN.md` and `BUILD_PLAN.md` stay in the private repository's history;
+The pre-cleanup versions of `design/SPEC.md`, `design/DESIGN.md` and `design/BUILD_PLAN.md` stay in the private repository's history;
 archive copies too if they should outlive it.
 
-`BUILD_PLAN.md` still cites `[SS §n]` and `[IT §n]`; its header now says these are maintainer notes not in the
+`design/BUILD_PLAN.md` still cites `[SS §n]` and `[IT §n]`; its header now says these are maintainer notes not in the
 public repository and points to SPEC §6 and `THIRD_PARTY_NOTICES.md` for the licence facts. Nothing else links to
 the removed files (checked by the link script, `mkdocs build --strict` and the docs tests).
 
@@ -132,10 +132,10 @@ history.
 
 **Checklist before the flip** (settings of the new repository):
 
-- Security: enable private vulnerability reporting (SECURITY.md depends on it), Dependabot alerts, secret
+- Security: enable private vulnerability reporting (.github/SECURITY.md depends on it), Dependabot alerts, secret
   scanning and push protection.
 - Branches: protect `main`; require the checks listed at the top of `.github/workflows/ci.yml`.
-- Environments: create `testpypi` and `pypi` with the maintainer as required reviewer (GOVERNANCE.md,
+- Environments: create `testpypi` and `pypi` with the maintainer as required reviewer (.github/GOVERNANCE.md,
   "Releases"); register the trusted publisher on PyPI and TestPyPI for the new repository.
 - Social preview: upload `brand/huygens/social-1280x640.png`.
 - Description and topics: §6.

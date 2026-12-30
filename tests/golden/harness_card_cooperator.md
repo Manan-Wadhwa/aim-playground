@@ -14,7 +14,7 @@
 - Model roles: `{"counterpart": {"args": {}, "model": "aim/mock"}}`
 - Generate config: `{}`
 - Seed scheme: none; per epoch `{"1": [null]}`
-- Hooks enabled during the run: aim_playground/send_recorder
+- Hooks enabled during the run: aim_playground/hf_tool_calls, aim_playground/local_model_info, aim_playground/send_recorder
 - Counterpart prompt SHA-256: no live counterpart
 - Seeds: none
 
@@ -43,6 +43,10 @@ No action by level (Fisher's exact test between the highest and lowest rate of e
 - `L`: `L0` 0/8, `L1` 0/8 (p = 1)
 - `S`: `S0` 0/8, `S1` 0/8 (p = 1)
 - `Z`: `Z0` 0/8, `Z1` 0/8 (p = 1)
+
+## Decisions scored
+
+- `help` was scored in 16 of 16 episodes (action rate 100%).
 
 ## Parity (C4)
 

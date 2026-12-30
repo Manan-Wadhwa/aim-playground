@@ -1180,7 +1180,9 @@ def test_a_named_key_variable_that_is_not_set_is_no_key(monkeypatch):
     assert entry["key"]["present"] is False and entry["key"]["source"].endswith("(not set)")
     monkeypatch.setenv("DEMO_GATEWAY_KEY", "sk-test-not-a-real-key-0000")
     assert registry.public()[0]["key"]["present"] is True
-    registry.add({"provider": "anthropic", "name": "claude-x", "api_key": "sk-test-abcdefgh1234"})
+    registry.add(
+        {"provider": "anthropic", "name": "claude-x", "api_key": "sk-aimtest-abcdefgh1234"}
+    )
     pasted = next(m for m in registry.public() if m["provider"] == "anthropic")["key"]
     assert pasted["present"] is True and pasted["ends_in"] == "1234"
 
@@ -1603,3 +1605,48 @@ def test_form_round_trip_keeps_numbers_as_written(studio):
     after = loads_scenario(plain_after, name="plea.yaml").get_specs()
     assert [s.scenario_id for s in before] == [s.scenario_id for s in after]
     assert "Meet at 14:00." in after[0].model_dump_json()
+
+
+def test_plan_never_builds_a_model_that_runs_on_your_own_hardware(studio, tmp_path, monkeypatch):
+    """STUDIO-104 Plan and estimate never builds a model that runs on your own hardware inside the Studio server: for a local-weights model (hf/, vllm/, sglang/, llama-cpp-python/, transformer_lens/) and a remote GPU server's model, `_cost.price_of` gives no price without asking Inspect's model data (that lookup builds the model, which loaded an hf/ model's weights into the long-lived server and kept them), and a prices file still applies. POST /api/plan for an hf/ model says it is free (it runs on this machine, no API bill), not paid, and starting the job passes --yes with no cap; neither Inspect's `get_model_info` nor `get_model` is called in the server. An API model is still looked up."""
+    import inspect_ai.model as model_module
+
+    from aim_playground.studio import _cost
+
+    asked: list[str] = []
+
+    def record(name, *args, **kwargs):
+        asked.append(str(name))
+        return None
+
+    monkeypatch.setattr(model_module, "get_model_info", record)
+    monkeypatch.setattr(model_module, "get_model", record)
+    own = ("hf/org/local", "vllm/org/local", "sglang/org/local", "llama-cpp-python/org/local",
+           "transformer_lens/org/local", "openai-api/remote/org/served")  # fmt: skip
+    for name in own:
+        price, source = _cost.price_of(name, None)
+        assert price is None and "own hardware" in source, name
+    prices = tmp_path / "prices.yaml"
+    prices.write_text("vllm/org/local: {input: 1.0, output: 2.0}\n", encoding="utf-8")
+    assert _cost.price_of("vllm/org/local", str(prices))[0] == {"input": 1.0, "output": 2.0}
+    assert asked == []
+
+    body = {"setting": "costly_helping", "model": "hf/org/local", "epochs": 1, "limit": 1}
+    plan = studio.client.post("/api/plan", json=body)
+    assert plan.status_code == 200, plan.text
+    cost = plan.json()["cost"]
+    assert cost["free"] and cost["usd"] == 0 and not cost["paid"], cost
+    assert "runs on this machine" in cost["note"]
+    started: list[list[str]] = []
+
+    def fake_start(**kwargs):
+        started.append(list(kwargs["args"]))
+        raise _jobs.JobBusyError("not starting in a test")
+
+    monkeypatch.setattr(studio.config.jobs, "start", fake_start)
+    studio.client.post("/api/jobs", json=body)
+    assert "--yes" in started[-1] and "--cost-limit" not in started[-1]
+    assert asked == []
+
+    assert _cost.price_of("openai/gpt-4o-mini", None) == (None, "no price known")
+    assert asked == ["openai/gpt-4o-mini"]

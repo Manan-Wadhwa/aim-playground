@@ -1,7 +1,7 @@
 # AIM Playground: build plan
 
-*Drafted 2026-12-13. Companion to `DESIGN.md` (architecture), `TEST_PLAN.md` (tests) and `docs/reuse/*.md` (reuse scans).
-Releases and other outward steps are the maintainer's decision (GOVERNANCE.md).*
+*Drafted 2026-12-13. Companion to `DESIGN.md` (architecture), `tests/TEST_PLAN.md` (tests) and `docs/reuse/*.md` (reuse scans).
+Releases and other outward steps are the maintainer's decision (.github/GOVERNANCE.md).*
 
 > **2026-12-14: `SPEC.md` is now the design; this file is the work plan.** Where the two differ, SPEC wins. The
 > changed statements are marked below as "superseded by SPEC.md §x, 2026-12-14" and listed in SPEC §12.
@@ -308,7 +308,7 @@ Environment note: the scratch venv still holds a stale `comity_arena` entry poin
 
 Each task is one PR. **Definition of done for every task:** its listed tests pass with the `xfail` marker
 removed; no other test regresses; `nox -s lint typecheck tests` is green; public names are documented; the
-CHANGELOG has a line. "Deps" are task ids. Test ids refer to `TEST_PLAN.md`.
+CHANGELOG has a line. "Deps" are task ids. Test ids refer to `tests/TEST_PLAN.md`.
 
 ### Stage 1: engineering MVP (Mon 14 Dec → Sun 27 Dec 2026)
 
@@ -465,7 +465,7 @@ dev environment; the release notes state the Inspect version the release was tes
 - **Static guarantees.** No network, subprocess, pickle or dynamic-execution calls in the core (SEC-001, SEC-002);
   YAML is loaded with `safe_load` only (SEC-009, SEC-010, YAML-009).
 - **Supply chain.** `pip-audit --strict` in CI; Dependabot for pip and GitHub Actions; actions pinned to commit
-  SHAs; licence allow-list job; `SECURITY.md` with a private reporting route and a 90-day disclosure window.
+  SHAs; licence allow-list job; `.github/SECURITY.md` with a private reporting route and a 90-day disclosure window.
 - **Cost safety.** `aim run` refuses paid models without a cost cap (CLI-004).
 - **Known exposure outside the core.** vllm-lens accepts cloudpickled hooks over HTTP [IT §2.3]: documented as
   "bind to localhost, never expose", recipe only.
@@ -481,8 +481,8 @@ notebook covers the no-install path (T210).
 ### 5.12 Community and governance files
 `LICENSE` (MIT), `README.md`, `CONTRIBUTING.md` (dev setup, the definition of done, the new-setting checklist
 from DESIGN §13: five methods, a placebo factor, declared variants, a passing mock audit run, validation table or
-"unvalidated" label, no real tools), `CODE_OF_CONDUCT.md` (Contributor Covenant),
-`SECURITY.md`, `SUPPORT.md` (what is supported, where to ask, response expectations for a single-maintainer
+"unvalidated" label, no real tools), `.github/CODE_OF_CONDUCT.md` (Contributor Covenant),
+`.github/SECURITY.md`, `.github/SUPPORT.md` (what is supported, where to ask, response expectations for a single-maintainer
 project: best effort, target one week for issues, security reports acknowledged within 72 h), `CITATION.cff`,
 `CHANGELOG.md` (Keep a Changelog), `THIRD_PARTY_NOTICES.md`, `COMPAT.md`, issue templates (bug,
 new setting, compatibility break, question) and a PR template. Enforced by DOC-009/010.
@@ -560,7 +560,7 @@ messages is not API; exception types are.
 | TransformerLens upgrade changes hook names or numerics | medium / medium | Own environment, narrow pin, MECH-001/002 canaries, nnsight fallback documented |
 | Box 1 prompts are public since Sep 2026 (contamination), and GPT-4o may have drifted | high / low for the demo | State both on the card and in the docs; the showcase is about the harness, not a new finding; extension to other models is labelled as such |
 | No-code layer invites invalid experiments | medium / high | Placebo required, audits run by default in `aim run`, card always written, authoring guide explains the reporting rule |
-| Single maintainer | high / medium | SUPPORT.md sets expectations; CI does the checking; contrib kept outside the promise |
+| Single maintainer | high / medium | .github/SUPPORT.md sets expectations; CI does the checking; contrib kept outside the promise |
 | Vendored code drifts from upstream | low / low | About 400 lines, each file names its source commit; quarterly diff in the maintenance review |
 | Licence ambiguity (Peer-Preservation scenario files; specification_curve on GitHub) | low / medium | Copy nothing from the former; re-check the latter's licence file before pinning |
 | Windows not supported by Inspect in practice (UNVERIFIED) | medium / low | Non-blocking job, documented as best-effort |

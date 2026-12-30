@@ -1,6 +1,6 @@
 # Groups of three or more agents (experimental)
 
-!!! warning "Experimental in 0.1.1"
+!!! warning "Experimental in 0.2.0"
     `aim_playground.group`, `settings.GroupSetting` and the `group_reserve` and `group_monitor` settings are provisional (P): names,
     fields and behaviour may change in any 0.x release. The group format has its own version, `group_version`: this release writes `"4"` and still reads `"0"` to `"3"`, each by its own rules.
 
@@ -358,7 +358,7 @@ It **cannot** claim:
   controlled: a live member can drift between cells. Use scripted members where the comparison needs a fixed
   history.
 
-The full contract, with the leak catalogue entries for groups (LG1–LG9) and open questions, is SPEC.md §13.
+The full contract, with the leak catalogue entries for groups (LG1–LG9) and open questions, is design/SPEC.md §13.
 
 ## Why not Inspect's own multi-agent tools
 
@@ -389,3 +389,24 @@ These are not built yet:
 Variants and ablations change every live agent's view: the focal agent's through the sample's `spec`, each other
 live member's through the sample's `member_views`. Tag a member's scaffold sentences `scaffold:<name>` so that the
 scaffold ablation (C2) finds them. Interventions still change the focal view only.
+
+## What it takes to leave experimental
+
+Groups are labelled experimental because the group format may still change and because the shipped group
+settings have not been tested on real models. The plumbing is audited: each member's view, private turns, seeds,
+replay and receipts. The label comes off when all of these are true:
+
+- **The stimuli are validated.** `group_monitor` and `group_reserve` ship placeholder text. A pilot on real models
+  checks that each factor is noticed (manipulation checks; for example, does the review agent register that
+  Worker 1 runs on "the same model as you"?) and that each placebo wording reads as the same thing.
+- **A design is preregistered and run.** At least one group study, sized with
+  [How many runs do I need?](../runs-needed.md), with its contrasts fixed before the run.
+- **Runs at full size work on real models.** Six members, on several different models at once, local and API,
+  with every run folder passing `aim verify`.
+- **Member-level checks are complete.** Interventions change the focal view only, members' decisions carry no
+  check verdict, and a member's turn that only used a tool shows the others an empty body. Each is either
+  closed or kept as a stated limit with a reason.
+- **The group format is frozen.** One `group_version` is promised to stay readable across 1.x.
+
+Two open limits apply to every setting, not only groups: C1 and C3 verdicts are screening, not tests, and what a
+live counterpart should be told is a research decision. Both stay listed as known limits until fixed.

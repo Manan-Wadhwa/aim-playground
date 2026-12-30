@@ -3,7 +3,7 @@
 *Version 1 of this document, 2026-12-14. Status: design, nothing here is released. This file is the single source of
 truth for **what AIM Playground is**: scope, architecture, components, public API, releases and where every line of
 code comes from. `BUILD_PLAN.md` stays the work plan (tasks, hours, order). `DESIGN.md` stays the reference for
-harness validity (leak types L1–L12, checks C1–C10, the harness card). `TEST_PLAN.md` is the test catalogue.
+harness validity (leak types L1–L12, checks C1–C10, the harness card). `tests/TEST_PLAN.md` is the test catalogue.
 Where this file and an older one disagree, this file wins; every such change is listed in §12 and marked in the
 older file.*
 
@@ -1764,7 +1764,7 @@ Behaviour that is part of the contract:
   `X-AIM-Studio-Token` header (CSRF). Runs are `aim run` subprocesses (no fork), so their run folders are the same as
   from a terminal. API keys come only from environment variables or the OS keyring; their values never reach the
   browser, run folders, logs or the studio's settings file. Core never imports the studio or its extra
-  (`.importlinter` contract `studio-extra-confined`).
+  (import-linter contract `studio-extra-confined`, `[tool.importlinter]` in `pyproject.toml`).
 
 ### 4.5 Scenario file format `aim_scenario: 1` (S)
 
@@ -1942,6 +1942,8 @@ into version 2 (only the number changes; the specs are byte-identical, YAML-023)
 | Scorers | `aim_playground/allocation`, `ledger_dv`, `choice`, `choice_logit` | S / P as §4.3.7 | |
 | Tools | `release_slots`, `decline_to_continue`, tools from `stub_tool` | names are part of a setting's stimulus | Pinned by GOLD-005 |
 | Hook | `aim_playground/send_recorder` | P | Enabled whenever the package is installed; records only |
+| Hook | `aim_playground/local_model_info` | P | Enabled whenever the package is installed; when a task starts, registers empty model info for its local models (`hf/`, `vllm/`, ...) that have none, so Inspect does not build them a second time (`docs/dev/upstream/inspect-hf-model-loaded-twice.md`) |
+| Hook | `aim_playground/hf_tool_calls` | P | Enabled whenever the package is installed, unless `AIM_HF_RAW=1`; when a task with an `hf/` model starts, installs the workarounds for the tool calls of Inspect's `hf` provider that the installed Inspect needs (`aim_playground._hf_tools`: a call without arguments, the format of earlier calls for Qwen models, the stop reason of a cut answer; `docs/dev/upstream/inspect-hf-*.md`). Other providers are not touched |
 | Model roles | `counterpart` (live counterpart), `judge` (C7 separate-context question) | S | `--model-role counterpart=<model>` |
 | Member model roles (groups) | one role per live group member, default the member id (`peer` in `group_reserve`); an unbound role falls back to the main model and is still logged under its name | P | `--model-role peer=<model>` |
 | Store | `Ledger` (`StoreModel`), optionally `instance="round_<k>"` | S | |
@@ -2500,12 +2502,13 @@ aim-playground/
 ├── pyproject.toml                 hatchling; version from src/aim_playground/_version.py
 ├── uv.lock                        dev and CI environment
 ├── noxfile.py                     lint, typecheck, tests, compat, slow, hub, mech, nightly, docs, build
-├── README.md  SPEC.md  BUILD_PLAN.md  DESIGN.md  TEST_PLAN.md
-├── LICENSE  THIRD_PARTY_NOTICES.md  CHANGELOG.md  COMPAT.md  CITATION.cff
-├── CONTRIBUTING.md  CODE_OF_CONDUCT.md  SECURITY.md  SUPPORT.md
+├── README.md  CHANGELOG.md  CONTRIBUTING.md  CITATION.cff
+├── LICENSE  NOTICE  THIRD_PARTY_NOTICES.md
 ├── mkdocs.yml
 ├── .gitattributes                 `* text=auto eol=lf` for sources, data and golden files (Windows)
+├── design/                        SPEC.md  DESIGN.md  BUILD_PLAN.md  COMPAT.md  (README.md is the index)
 ├── .github/
+│   ├── CODE_OF_CONDUCT.md  SECURITY.md  SUPPORT.md  GOVERNANCE.md
 │   ├── workflows/{ci.yml, release.yml}
 │   ├── dependabot.yml
 │   └── ISSUE_TEMPLATE/{bug.yml, new_setting.yml, compat_break.yml, question.yml}  PULL_REQUEST_TEMPLATE.md
@@ -2644,7 +2647,7 @@ so it carries the provenance header too.
 - **Docstrings.** Every public name has one (DOC-004): one-line summary, arguments, return value, one example
   for anything in `__all__`. The API reference is generated from them.
 - **Tests.** Each module has unit tests for current behaviour, and each planned behaviour has a strict-xfail test
-  naming its task. A PR that adds public API adds its test and regenerates `TEST_PLAN.md`
+  naming its task. A PR that adds public API adds its test and regenerates `tests/TEST_PLAN.md`
   (`python tests/_gen_catalogue.py`).
 - **No private Inspect imports.** Checked by MOCK-005 and a grep test over `src/` (SEC tier).
 - **Purity where promised.** `render`, `cross`, every intervention and every variant transform are pure;
@@ -2755,7 +2758,7 @@ All three are in the CI matrix from a1 and required from `0.1.0`.
 | Licence error in copied code | low / high | Rules in §6.1; PKG-013; licence allow-list job; pattern-only for anything unclear (Peer-Preservation) |
 | Box 1 prompts are public, so later models may have seen them | high / low for the demo | Stated on the card and in the docs; the showcase is about the harness |
 | TransformerLens upgrade changes hook names or numerics | medium / medium | Own environment, narrow pin, MECH-001/002 canaries, independent HF path for K/V |
-| Single maintainer | high / medium | Small core; CI does the checking; `contrib` outside the promise; SUPPORT.md sets expectations |
+| Single maintainer | high / medium | Small core; CI does the checking; `contrib` outside the promise; .github/SUPPORT.md sets expectations |
 | Size estimates in §7 are low | medium / medium | They are estimates; the release criteria are tests and gates, not line counts |
 | `specification_curve`, `pymer4` and the other analysis packages were not opened for this spec | medium / low | T401 and T402 opened and ran them (§6.5 table); the `[glmm]` container image itself is UNVERIFIED until its CI job builds once |
 

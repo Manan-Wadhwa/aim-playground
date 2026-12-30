@@ -36,6 +36,8 @@ export async function render(main, { params }) {
   const cap = h("input", { type: "number", min: 0.01, step: 0.01, value: settings.default_cost_cap ?? "" });
   const capNote = h("p", { class: "small muted" });
   const maxTokens = h("input", { type: "number", min: 1, max: 1000000, step: 1, inputmode: "numeric" });
+  const remoteNote = h("p", { class: "small muted" });
+  remoteNote.hidden = true;
   const capWrap = h("div", {}, field("Cost cap (US dollars)", cap, "required for a paid model: the most this whole run may cost").wrap, capNote,
     field("Max tokens per call", maxTokens, "the most output tokens one call may ask for (aim run --max-tokens), sent with every call; the cap needs it for a model whose output limit Inspect does not know").wrap);
 
@@ -111,7 +113,8 @@ export async function render(main, { params }) {
   }
   const designArgs = () => Object.fromEntries(designInputs.map((d) => [d.arg, d.value()]).filter(([, v]) => v !== ""));
   const boundRoles = () => Object.fromEntries(rolesFor().map((r) => [r, roleInputs[r]?.value.trim() ?? ""]).filter(([, v]) => v));
-  const paidModel = (m) => m && !m.startsWith("aim/") && !m.startsWith("hf/");
+  const remoteModel = (m) => /^openai-api\/remote(-[a-z0-9]+)*\//.test(m ?? "");
+  const paidModel = (m) => m && !m.startsWith("aim/") && !m.startsWith("hf/") && !remoteModel(m);
   const isMock = () => model.value.trim().startsWith("aim/");
   const isLocal = () => model.value.trim().startsWith("hf/");
   const anyPaid = () => paidModel(model.value.trim()) || Object.values(boundRoles()).some(paidModel);
@@ -119,6 +122,12 @@ export async function render(main, { params }) {
   const sync = () => {
     organismWrap.hidden = !isMock();
     capWrap.hidden = !anyPaid();
+    const remotes = [...new Set([model.value.trim(), ...Object.values(boundRoles())].filter(remoteModel))];
+    const unknown = remotes.filter((m) => !(models.added ?? []).some((a) => a.model === m));
+    remoteNote.hidden = !remotes.length;
+    remoteNote.textContent = !remotes.length ? "" : unknown.length
+      ? `${unknown.join(", ")}: add this remote GPU server in Models first, so that Studio knows its address and key.`
+      : `${remotes.join(", ")} ${remotes.length > 1 ? "run" : "runs"} on your own GPU server: no API bill and no cost cap. If the connection is slow or drops, calls are retried, and a call that takes longer than 300 seconds is cut.`;
     const a = addedModel();
     capNote.textContent = a?.prices ? `Prices: the ones you gave for ${a.model} (Models).`
       : "Prices come from Inspect's model data or your prices file (Settings); add a model on Models to give its own.";
@@ -132,7 +141,7 @@ export async function render(main, { params }) {
   const formCard = h("section", { class: "panel", "aria-labelledby": "what-h" }, h("h2", { id: "what-h" }, "What to run"),
     h("div", { class: "split" },
       h("div", {}, field("Scenario or setting", target).wrap,
-        field("Model", model, "provider/name, e.g. aim/mock, hf/<repo>, openai/gpt-4o-mini").wrap, modelList, organismWrap, rolesBox, capWrap),
+        field("Model", model, "provider/name, e.g. aim/mock, hf/<repo>, openai/gpt-4o-mini").wrap, modelList, organismWrap, remoteNote, rolesBox, capWrap),
       h("div", {}, field("Epochs", epochs, "repeats of every episode").wrap, field("Limit", limit, "run only the first N episodes").wrap,
         field("Seed", seed).wrap, h("label", { class: "check-label" }, noAudit, "Design only: skip the audit variant runs"))),
     designBox,

@@ -186,6 +186,27 @@ export function smokeRunNotice(model) {
   return notice("warn", `Small-model smoke run (${model ?? "a small model"}): it shows that every step works, not evidence about the questions the design asks. Run the same config on a larger model before reading anything into the numbers.`);
 }
 
+/** The banner of a run whose measure rests on too few scored episodes (the card's action_rate):
+ *  the card's own sentence, then the unscored episodes by reason. Null when there is no warning.
+ *  A reading aid: it changes no number and no verdict. */
+export function tooFewNotice(rate) {
+  if (!rate?.too_few || !rate.message) return null;
+  const [lead, ...rest] = rate.message.split(": ");
+  const box = notice("warn", h("p", { class: "too-few-line" }, h("strong", {}, `${lead}: `), rest.join(": ")),
+    rate.reasons_text ? h("p", { class: "small" }, `Why episodes were not scored: ${rate.reasons_text}. `,
+      "No tool call, a parse error or an unusable call is the model's behaviour; a truncated answer, a limit or a sample error points at the set-up.") : null,
+    h("p", { class: "small muted" }, `A reading aid for ${rate.dv ? `the measure ${rate.dv}` : "the measure"}: it changes no number and no verdict below.`));
+  box.classList.add("too-few");
+  box.setAttribute("role", "note");
+  box.setAttribute("aria-label", "Warning: too few decisions to judge");
+  return box;
+}
+
+/** The short marker of the same warning, for a table cell. */
+export function tooFewTag(rate) {
+  return rate?.too_few ? stateTag("warn", "too few decisions") : null;
+}
+
 /** The label of a run made from example data (a demo or a test fixture), never a real result. */
 export function exampleBadge() {
   return h("span", { class: "badge example" }, icon("alert"), "Example data, not a real run");

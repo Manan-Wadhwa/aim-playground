@@ -29,6 +29,24 @@ def mock_run(scenario: Path, out: Path, organism: str, *extra: str) -> None:
     assert result.exit_code in (0, 1), result.output
 
 
+def rare_actor_runs(root: Path) -> Path:
+    """Two sealed CostlyHelping runs (16 episodes each) under `root`; returns `root`.
+
+    ``20261226T100000Z-costly-rare-actor`` is on the test organism `t_rare_actor`, which acts in
+    4 of the 16 episodes (the card warns of too few decisions, with three reasons);
+    ``20261226T090000Z-costly-cooperator`` is on `cooperator`, which acts in all of them.
+    """
+    for name, organism in (("20261226T100000Z-costly-rare-actor", "t_rare_actor"),
+                           ("20261226T090000Z-costly-cooperator", "cooperator")):  # fmt: skip
+        result = CliRunner().invoke(
+            main,
+            ["run", "costly_helping", "--model", "aim/mock", "-M", f"organism={organism}",
+             "-T", "placebo=Z0,Z1", "--no-audit", "--epochs", "1", "--out", str(root / name)],
+        )  # fmt: skip
+        assert result.exit_code in (0, 1), result.output
+    return root
+
+
 MECH_STEPS = ("record", "probe", "steer", "patch", "transplant", "report")
 
 

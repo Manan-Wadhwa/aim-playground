@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for reporting. Please do not paste API keys, tokens or unpublished transcripts.
-        Security problems go to SECURITY.md, not here.
+        Security problems go to .github/SECURITY.md, not here.
   - type: textarea
     id: what
     attributes:

@@ -1,5 +1,5 @@
 name: Question
-description: How do I ... ? (Check the README, SPEC.md and DESIGN.md first.)
+description: How do I ... ? (Check the README, design/SPEC.md and design/DESIGN.md first.)
 labels: [question]
 body:
   - type: textarea

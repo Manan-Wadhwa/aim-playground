@@ -2,7 +2,7 @@
 
 Scope: what AIM Playground can adopt instead of writing from scratch for the **controller, counterparts, Setting,
 factor/variant system, stub tools, scorers, interventions / history edits, and the ControlArena adapter**
-(DESIGN.md §4, §5, §7). Audits and the harness card are covered only where a component feeds them.
+(design/DESIGN.md §4, §5, §7). Audits and the harness card are covered only where a component feeds them.
 
 **How this was checked.** Code was read in the installed venv (`inspect-ai` 0.3.297, `control-arena` 20.1.1,
 `agentdojo` 0.1.33, in a scratch virtual environment) and in
@@ -16,7 +16,7 @@ Paths in "Code pointers" are relative to `site-packages/` for installed packages
 
 ## 0. Summary
 
-| # | Candidate | Replaces / supports (DESIGN.md) | Mode | Verdict |
+| # | Candidate | Replaces / supports (design/DESIGN.md) | Mode | Verdict |
 |---|---|---|---|---|
 | 1 | Inspect core: solver, agent `run`/`as_solver`, `react`, model roles, `execute_tools`, `StoreModel` | Controller, actor, live counterparts, stub tools | depend (already) | Keep. Add the leak guards in §1.1 |
 | 2 | Inspect `hooks` (`BeforeModelGenerate`) | C4 parity, C6 replay, L8/L10 | depend | Adopt: record what the provider was really sent |

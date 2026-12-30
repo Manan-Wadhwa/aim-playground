@@ -44,6 +44,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .. import cli as _cli
+from .. import remote
 from .._version import __version__
 from ..rundir import new_run_id
 from ..scenario import ScenarioError
@@ -59,6 +60,10 @@ __all__ = ["StudioConfig", "create_app"]
 
 MAX_BODY: Final = 1024 * 1024
 RUNS_LIMIT: Final = 200
+REMOTE_TIMEOUT: Final = 10.0
+"""Seconds a remote GPU server has to list its models."""
+REMOTE_TEST_TIMEOUT: Final = 60.0
+"""Seconds a remote GPU server has to answer the one small request of Test connection."""
 """Runs one list answer holds (newest first); the answer says when there are more."""
 STATIC: Final = files("aim_playground.studio") / "static"
 _MODEL = re.compile(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.:@+-]+)+$")
@@ -517,6 +522,86 @@ async def model_remove(request: Request) -> Response:
     if not _config(request).registry.remove(model):
         raise _Refused(404, f"{model or 'that model'} was not added")
     return _json({"removed": model})
+
+
+def _remote_target(config: StudioConfig, data: dict[str, Any]) -> tuple[str, str | None, str]:
+    """The address, key and model name a remote-server request is about.
+
+    From the form (``base_url``, ``api_key`` or ``key_env``, ``name``), or from an added model
+    (``model``), whose key Studio already holds. A key not given is taken from an added model of
+    the same address. The key is used for this request only and is never part of an answer.
+
+    Raises:
+        _Refused: No usable address, or a server elsewhere without a key.
+    """
+    added = _opt(data, "model")
+    if added:
+        entry = config.registry.get(added)
+        if entry is None or entry.provider != "remote" or entry.base_url is None:
+            raise _Refused(404, f"{added} is not an added remote GPU server")
+        name = remote.model_name(entry.model)
+        return entry.base_url, config.registry.key_of(entry.model), name
+    try:
+        base_url = remote.normalise_url(_req(data, "base_url"))
+    except ValueError as error:
+        raise _Refused(400, str(error)) from None
+    key = (_opt(data, "api_key") or "").strip() or None
+    key_env = (_opt(data, "key_env") or "").strip()
+    if key is None and key_env:
+        if not re.fullmatch(r"[A-Z_][A-Z0-9_]{0,63}", key_env):
+            raise _Refused(400, "the environment variable is UPPER_CASE letters, digits and _")
+        key = os.environ.get(key_env) or None
+    if key is not None and ("\n" in key or len(key) > 4096):
+        raise _Refused(400, "the key must be one line")
+    key = key or config.registry.remote_key(base_url)
+    problem = remote.key_problem(base_url, key is not None)
+    if problem is not None:
+        raise _Refused(400, problem)
+    return base_url, key, (_opt(data, "name") or "").strip()
+
+
+def _remote_words(error: Exception, key: str | None) -> str:
+    """A remote server's problem for the page: the key, should a server echo it, is removed."""
+    from ._jobs import scrub
+
+    return scrub(str(error), [key] if key else [])
+
+
+@_errors
+async def remote_models(request: Request) -> Response:
+    """The models a remote GPU server serves (``GET <address>/models``), for the Add model form."""
+    base_url, key, _ = _remote_target(_config(request), await _body(request))
+    try:
+        names = await run_in_threadpool(remote.list_models, base_url, key, timeout=REMOTE_TIMEOUT)
+    except remote.RemoteError as error:
+        raise _Refused(400, _remote_words(error, key)) from None
+    return _json({"base_url": base_url, "models": names,
+                  "note": remote.plain_http_note(base_url)})  # fmt: skip
+
+
+@_errors
+async def remote_test(request: Request) -> Response:
+    """Test a remote GPU server: what it serves, then one tiny chat request, timed."""
+    base_url, key, name = _remote_target(_config(request), await _body(request))
+
+    def test() -> dict[str, Any]:
+        served = remote.list_models(base_url, key, timeout=REMOTE_TIMEOUT)
+        model = name or (served[0] if served else "")
+        if not model:
+            raise remote.RemoteError(f"the server at {base_url} answers but serves no model")
+        if served and model not in served:
+            raise remote.RemoteError(
+                f"the server at {base_url} does not serve {model}; it serves: {', '.join(served)}"
+            )
+        found = remote.chat_once(base_url, model, key, timeout=REMOTE_TEST_TIMEOUT)
+        return {**found, "asked": model, "served": served}
+
+    try:
+        found = await run_in_threadpool(test)
+    except remote.RemoteError as error:
+        raise _Refused(400, _remote_words(error, key)) from None
+    return _json({"ok": True, "base_url": base_url, **found,
+                  "note": remote.plain_http_note(base_url)})  # fmt: skip
 
 
 @_errors
@@ -1300,6 +1385,8 @@ def create_app(config: StudioConfig) -> Starlette:
         Route("/api/models", models),
         Route("/api/models/added", model_add, methods=["POST"]),
         Route("/api/models/added", model_remove, methods=["DELETE"]),
+        Route("/api/remote/models", remote_models, methods=["POST"]),
+        Route("/api/remote/test", remote_test, methods=["POST"]),
         Route("/api/keys/{provider}", key_put, methods=["PUT"]),
         Route("/api/keys/{provider}", key_delete, methods=["DELETE"]),
         Route("/api/plan", plan, methods=["POST"]),

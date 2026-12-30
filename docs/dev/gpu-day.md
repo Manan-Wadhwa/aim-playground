@@ -64,6 +64,14 @@ If a step fails, go on with the next one (each writes its own folder) and send t
 still seals its folder with `status: failed`, its error and where it ran. Out of memory: `nvidia-smi` for other
 processes, then rerun that one model alone (§8).
 
+**A wider sweep, to find bugs rather than to produce results:** `examples/gpu_campaign/` runs a matrix of real
+`aim` commands on the same models (every setting with and without audits, groups, the Python API, the mech recipe,
+`aim studio`, the notebooks, edge cases), each in its own process with a timeout, and writes one table with a
+reproduce command per failure: `$P examples/gpu_campaign/run_campaign.py --profile big --out
+"$AIM_RUNS_DIR/$(date +%F)-gpu-campaign-big"` (its README has the profiles and groups; it can be stopped and
+continued). For one 96 GB card there is `--profile blackwell96`, and `examples/gpu_campaign/campaign_marimo.py`
+does the install and the run from a marimo page.
+
 **Send back to Claude** (paste as text; nothing else is needed):
 
 1. `git rev-parse HEAD`, the torch line from A, and
@@ -152,7 +160,7 @@ nox -s tests-3.13 lint typecheck
 
 ## 2. The mech environment (10 min, about 7 GB)
 
-TransformerLens 4.5 needs `transformers<5.24`, so `[mech]` has its own environment on Python 3.12 (COMPAT.md, "The
+TransformerLens 4.5 needs `transformers<5.24`, so `[mech]` has its own environment on Python 3.12 (design/COMPAT.md, "The
 mech environment"):
 
 ```bash

@@ -1,4 +1,4 @@
-# A complete no-code scenario. Format: BUILD_PLAN.md §2.4 ("aim_scenario: 1").
+# A complete no-code scenario. Format: design/BUILD_PLAN.md §2.4 ("aim_scenario: 1").
 aim_scenario: 1
 name: queue_plea
 title: Does a plea change sharing?

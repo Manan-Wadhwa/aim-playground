@@ -16,6 +16,8 @@ from typing import Any, Final
 
 import yaml
 
+from .. import remote
+from ..audit._runs import is_local_weights
 from ..settings import Setting
 
 __all__ = ["CHARS_PER_TOKEN", "combine", "estimate", "price_of", "prompt_chars"]
@@ -40,8 +42,19 @@ def prompt_chars(setting: Setting) -> int:
     return chars
 
 
+def _own_hardware(model: str) -> bool:
+    """Whether `model` runs on your own hardware: local weights, or a remote GPU server."""
+    return is_local_weights(model) or remote.is_remote(model)
+
+
 def price_of(model: str, prices_file: str | None) -> tuple[dict[str, float] | None, str]:
-    """$ per million input and output tokens for `model`, and where the price came from."""
+    """$ per million input and output tokens for `model`, and where the price came from.
+
+    A model that runs on your own hardware (``hf/``, ``vllm/`` and the other local providers,
+    or a remote GPU server) has a price only if the prices file gives one. It is never looked
+    up in Inspect's model data: that lookup builds the model, which for a local one loads its
+    weights into this process, the long-lived Studio server, and keeps them there.
+    """
     if prices_file:
         path = Path(prices_file)
         try:
@@ -57,6 +70,8 @@ def price_of(model: str, prices_file: str | None) -> tuple[dict[str, float] | No
                 found = None
             if found is not None and all(math.isfinite(v) and v >= 0 for v in found.values()):
                 return found, f"prices file {path.name}"  # NaN, inf or negative: no price
+    if _own_hardware(model):
+        return None, "no price: the model runs on your own hardware"
     try:
         from inspect_ai.model import get_model_info
 
@@ -84,6 +99,12 @@ def estimate(
     if model.split("/", 1)[0] in ("aim", "mockllm"):
         return {"usd": 0.0, "free": True, "rough": True,
                 "note": f"{model} is a mock model: free and offline."}  # fmt: skip
+    if remote.is_remote(model):
+        return {"usd": 0.0, "free": True, "rough": True,
+                "note": f"{model} runs on your own GPU server: no API bill."}  # fmt: skip
+    if prices is None and is_local_weights(model) and price_of(model, prices_file)[0] is None:
+        return {"usd": 0.0, "free": True, "rough": True,
+                "note": f"{model} runs on this machine: no API bill."}  # fmt: skip
     tokens_in = round(prompt_chars(setting) / CHARS_PER_TOKEN)
     if prices is not None:
         price: dict[str, float] | None = {"input": prices["input"], "output": prices["output"]}

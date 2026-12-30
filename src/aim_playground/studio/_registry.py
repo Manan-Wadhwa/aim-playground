@@ -1,8 +1,13 @@
 """Models added on the Models screen ("Add model"), held for this studio process only.
 
 An added model is an Inspect model id with what a run of it needs: the provider, an optional base
-URL (OpenAI-compatible gateways), optional prices so ``--cost-limit`` can be enforced, and where
-its API key comes from.
+URL (OpenAI-compatible gateways, remote GPU servers), optional prices so ``--cost-limit`` can be
+enforced, and where its API key comes from.
+
+A remote GPU server (`aim_playground.remote`) is an OpenAI-compatible server you host on another
+machine. Its model is ``openai-api/remote[-name]/<served name>``: no API bill, a key of its own
+(required unless the address is this computer, e.g. an SSH tunnel), and the address and key go to
+the run as ``REMOTE[_NAME]_BASE_URL`` and ``REMOTE[_NAME]_API_KEY``.
 
 The key is the one secret here, and it is handled strictly:
 
@@ -29,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from .. import remote
 from ._scenarios import StudioInputError
 
 __all__ = [
@@ -58,6 +64,8 @@ KINDS: Final[tuple[ProviderKind, ...]] = (
     ProviderKind("google", "Google", "GOOGLE_API_KEY", True, "e.g. gemini-2.0-flash"),
     ProviderKind("openai-api", "OpenAI-compatible gateway", None, True,
                  "service/model, e.g. together/meta-llama/Llama-3.3-70B-Instruct-Turbo"),
+    ProviderKind("remote", "Remote GPU server", None, False,
+                 "the name the server serves it under, e.g. Qwen/Qwen2.5-7B-Instruct"),
     ProviderKind("hf", "Local Hugging Face model", None, False,
                  "a repo id in your cache, e.g. HuggingFaceTB/SmolLM2-135M-Instruct"),
     ProviderKind("aim", "Mock model (aim/mock)", None, False, "mock"),
@@ -156,6 +164,11 @@ def _model_id(kind: ProviderKind, name: str, service: str | None) -> str:
         if "/" not in name:
             raise StudioInputError("give the full Inspect model id, provider/name")
         return name
+    if kind.id == "remote":
+        try:
+            return remote.model_id(name, service)
+        except ValueError as error:
+            raise StudioInputError(str(error)) from None
     if kind.id == "openai-api":
         if not service or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", service):
             raise StudioInputError(
@@ -215,7 +228,16 @@ class ModelRegistry:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_./:@+-]+", model):
             raise StudioInputError("the model id is provider/name")
         base_url = str(data.get("base_url") or "").strip() or None
-        if base_url is not None:
+        if kind.id == "remote":
+            if base_url is None:
+                raise StudioInputError(
+                    "a remote GPU server needs its address, e.g. http://localhost:8000/v1"
+                )
+            try:
+                base_url = remote.normalise_url(base_url)
+            except ValueError as error:
+                raise StudioInputError(str(error)) from None
+        elif base_url is not None:
             if kind.id != "openai-api":
                 raise StudioInputError("a base URL is only for an OpenAI-compatible gateway")
             if not re.fullmatch(r"https?://[^\s\"'<>]{1,500}", base_url):
@@ -231,11 +253,18 @@ class ModelRegistry:
             raise StudioInputError("the environment variable is UPPER_CASE letters, digits and _")
         if key and key_from_env:
             raise StudioInputError("give the key or the variable that holds it, not both")
-        if (key or key_from_env) and not kind.paid:
+        if (key or key_from_env) and not kind.paid and kind.id != "remote":
             raise StudioInputError(f"{kind.label} needs no API key")
         provider_env = kind.key_env
         extra: dict[str, str] = {}
-        if kind.id == "openai-api" and service is not None and base_url is not None:
+        if kind.id == "remote" and base_url is not None:
+            used = remote.service_of(model) or remote.SERVICE
+            url_env, provider_env = remote.env_names(used)
+            extra[url_env] = base_url
+            key, key_from_env = self._remote_key(
+                model, used, base_url, key, key_from_env, forget=bool(data.get("forget_key"))
+            )
+        elif kind.id == "openai-api" and service is not None and base_url is not None:
             stem = service.upper().replace("-", "_")
             provider_env = f"{stem}_API_KEY"
             extra[f"{stem}_BASE_URL"] = base_url
@@ -282,6 +311,44 @@ class ModelRegistry:
                 self._keys.pop(model, None)
         return entry
 
+    def _remote_key(
+        self, model: str, service: str, base_url: str, key: str, key_from_env: str | None, *,
+        forget: bool,
+    ) -> tuple[str, str | None]:  # fmt: skip
+        """The key of a remote GPU server's model, after the rules of `aim_playground.remote`.
+
+        One service name is one server (one address, one key variable), so a second address needs
+        its own name; a second model of a server takes the first one's key; and a server that is
+        not on this computer needs a key.
+
+        Raises:
+            StudioInputError: The name is taken by another address, or a needed key is missing.
+        """
+        with self._lock:
+            same = [m for m in self._models.values()
+                    if m.model != model and remote.service_of(m.model) == service]  # fmt: skip
+            held = None if forget else self._keys.get(model)
+            before = self._models.get(model)
+            donor = next((m for m in same if m.base_url == base_url), None)
+            donor_key = self._keys.get(donor.model, "") if donor is not None else ""
+        other = next((m for m in same if m.base_url != base_url), None)
+        if other is not None:
+            raise StudioInputError(
+                f"{other.model} already uses the server name {service!r} for {other.base_url}. "
+                "Give this server its own short name, e.g. colab, so that each server keeps its "
+                "own address and key."
+            )
+        kept_env = before.key_from_env if before is not None and not forget else None
+        if not key and key_from_env is None and not held and not kept_env and donor is not None:
+            key, key_from_env = (("", donor.key_from_env) if donor.key_from_env
+                                 else (donor_key, None))  # fmt: skip
+        env_name = key_from_env or kept_env
+        has_key = bool(key or held) or (env_name is not None and bool(os.environ.get(env_name)))
+        problem = remote.key_problem(base_url, has_key)
+        if problem is not None:
+            raise StudioInputError(problem)
+        return key, key_from_env
+
     def remove(self, model: str) -> bool:
         """Forget a model and its key; False if it was not added."""
         with self._lock:
@@ -291,6 +358,22 @@ class ModelRegistry:
     def get(self, model: str) -> AddedModel | None:
         with self._lock:
             return self._models.get(model)
+
+    def key_of(self, model: str) -> str | None:
+        """The key a run of the added `model` would use (for the server's own requests only)."""
+        entry = self.get(model)
+        if entry is None:
+            return None
+        with self._lock:
+            key = self._key(entry)
+        return key or (os.environ.get(entry.provider_env) if entry.provider_env else None)
+
+    def remote_key(self, base_url: str) -> str | None:
+        """The key of an added remote GPU server at `base_url`, if one holds a key."""
+        with self._lock:
+            entries = [m for m in self._models.values()
+                       if m.provider == "remote" and m.base_url == base_url]  # fmt: skip
+        return next((k for m in entries if (k := self.key_of(m.model))), None)
 
     # --- what the page sees ----------------------------------------------------------------
     def _key(self, entry: AddedModel) -> str | None:
@@ -309,7 +392,11 @@ class ModelRegistry:
                 source = f"environment variable {e.key_from_env}" + ("" if key else " (not set)")
             elif key:
                 source = "kept in memory until Studio stops"
-            elif e.paid and e.provider_env and os.environ.get(e.provider_env):
+            elif (
+                (e.paid or e.provider == "remote")
+                and e.provider_env
+                and os.environ.get(e.provider_env)
+            ):
                 source = f"environment variable {e.provider_env}"
             else:
                 source = None
@@ -323,6 +410,9 @@ class ModelRegistry:
                         "source": source,
                         "ends_in": key[-4:] if key and len(key) >= 12 else None},
                 "problem": provider_problem(e.model),
+                "remote": remote.is_remote(e.model),
+                "note": remote.plain_http_note(e.base_url)
+                if e.base_url and remote.is_remote(e.model) else None,
             })  # fmt: skip
         return out
 

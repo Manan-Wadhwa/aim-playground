@@ -124,6 +124,12 @@ status and the one-line reason from the card:
 - **no verdict**: the check ran but had nothing to compare against, most often because the run had one repeat;
 - **not run**: the run says nothing about that problem. This is a gap, not a pass.
 
+A line with a warning triangle above the checks that starts **Too few decisions to judge** means the run's
+measure rests on too few scored episodes (the model acted in fewer than half of them, or fewer than 10 were
+scored: rules of thumb). The report's opening paragraph starts with the same line, and the numbers table of the
+model-by-model figure has a *decisions* column. It is a reading aid and changes no number: see
+[What does "too few decisions" mean?](../faq.md#what-does-too-few-decisions-mean)
+
 C1, C1b, C2 and C3 compare effects with the noise band, which is measured on a different unit. Until that is
 calibrated they are **screening** checks: the sheet says so above the rows and marks their verdicts "(screening)",
 and `aim run` prints the same warning. Read them next to the paired effect and its interval.
@@ -155,6 +161,9 @@ run stopped at a limit (most often the `--cost-limit` cap, before the model answ
 
 **What it does not show.** The intervals here treat every trial as independent. Trials from the same scenario are
 alike, so the honest uncertainty is wider. For comparisons between levels, use the effects figure.
+
+**How many trials are enough?** A share over a handful of scored trials has a very wide interval.
+[How many runs do I need?](../runs-needed.md) shows how wide, for a given number of trials, and how to size a run.
 
 ## One episode: a concrete case
 

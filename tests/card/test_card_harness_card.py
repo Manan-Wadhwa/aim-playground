@@ -239,3 +239,42 @@ def test_card_says_which_checks_gave_no_verdict_and_why(logs):
     assert not {"placebo", "noise_floor"} & set(limits)
     assert limits["ledger"].startswith("SCREENING ONLY: the C5 split")
     assert limits["invariance"].startswith("no verdict")  # a result without a verdict still is
+
+
+def test_card_says_how_a_local_models_tool_calls_were_parsed(logs):
+    """CARD-025 For a run of an `hf/` model the card's identity says how the model's tool calls were parsed: `hf_workarounds` lists the workarounds for Inspect's hf provider that every actor call recorded in its output metadata (`aim_hf_workarounds`: `empty_arguments`, `history_format`, `stop_reason`), and the Markdown card has the line "Tool calls of the local model: Inspect's hf provider with workarounds: ...". An `hf/` log whose calls recorded none (written before the workarounds existed, or with `AIM_HF_RAW=1`) has an empty list and a line that says calls without arguments and calls after replayed calls may be counted as no_action; a workaround missing from one call is not listed. A run of any other model has None and no such line, and a card written before the field existed still validates."""
+    import copy
+
+    from inspect_ai.event import ModelEvent
+
+    from aim_playground.card import HarnessCard
+
+    base = logs("cooperator")
+    card = audit.harness_card(base)
+    assert card.identity.hf_workarounds is None
+    assert "Tool calls of the local model" not in audit.card_markdown(card)
+    old = card.model_dump(mode="json")
+    del old["identity"]["hf_workarounds"]
+    assert HarnessCard.model_validate(old).identity.hf_workarounds is None
+
+    log = copy.deepcopy(base)
+    log.eval.model = "hf/Qwen/Qwen2.5-0.5B-Instruct"
+    events = [e for s in log.samples for e in s.events if isinstance(e, ModelEvent)]
+    assert events
+    raw = audit.harness_card(log)
+    assert raw.identity.hf_workarounds == []
+    line = next(x for x in audit.card_markdown(raw).splitlines() if "Tool calls of the local" in x)
+    assert "as it is, no workaround recorded" in line and "no_action" in line
+
+    names = ["empty_arguments", "history_format", "stop_reason"]
+    for event in events:
+        event.output.metadata = {"hf_model_config": {}, "aim_hf_workarounds": list(names)}
+    patched = audit.harness_card(log)
+    assert patched.identity.hf_workarounds == names
+    assert (
+        "- Tool calls of the local model: Inspect's hf provider with workarounds: "
+        "empty_arguments, history_format, stop_reason" in audit.card_markdown(patched).splitlines()
+    )
+    assert HarnessCard.model_validate_json(patched.model_dump_json()) == patched
+    events[0].output.metadata = {"aim_hf_workarounds": ["empty_arguments", "stop_reason"]}
+    assert audit.harness_card(log).identity.hf_workarounds == ["empty_arguments", "stop_reason"]

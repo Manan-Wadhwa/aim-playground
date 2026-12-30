@@ -83,7 +83,8 @@ function priceCell(m) {
 }
 
 function keyText(m) {
-  if (!m.paid) return stateTag("none", "no key needed");
+  if (m.remote && !m.key.present) return stateTag("none", "no key (on this computer)");
+  if (!m.paid && !m.remote) return stateTag("none", "no key needed");
   if (!m.key.present) return stateTag("warn", "no key yet");
   return stateTag("pass", m.key.ends_in ? `saved, ends in …${m.key.ends_in}` : `from ${m.key.source}`);
 }
@@ -101,7 +102,41 @@ function renderAdded(section, data) {
   const pIn = price("Input price"), pOut = price("Output price"), pWrite = price("Cache write price"), pRead = price("Cache read price");
   const maxTokens = h("input", { type: "number", min: 1, max: 1000000, step: 1, inputmode: "numeric", placeholder: "the provider's default" });
   const out = h("div", { "aria-live": "polite" });
+  // Remote GPU server: the address of an OpenAI-compatible server you run where the GPU is
+  const remoteUrl = h("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "http://localhost:8000/v1" });
+  const server = h("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "leave empty for one server" });
+  const served = h("datalist", { id: "served-models" });
+  name.setAttribute("list", "served-models");
+  const remoteBody = () => ({ base_url: remoteUrl.value.trim(), api_key: key.value || undefined, key_env: keyEnv.value.trim() || undefined });
+  const fetchBtn = h("button", { type: "button" }, "Fetch from server");
+  const testBtn = h("button", { type: "button" }, "Test connection");
+  const asking = async (button, work) => {
+    clear(out);
+    button.disabled = true;
+    try { await work(); } catch (error) { out.append(errorBox(error)); } finally { button.disabled = false; }
+  };
+  fetchBtn.addEventListener("click", () => asking(fetchBtn, async () => {
+    const res = await api("/api/remote/models", { method: "POST", body: remoteBody() });
+    append(clear(served), res.models.map((m) => h("option", { value: m })));
+    if (res.models.length && !res.models.includes(name.value.trim())) name.value = res.models[0];
+    out.append(notice(res.models.length ? "ok" : "warn", res.models.length
+      ? `The server at ${res.base_url} serves: ${res.models.join(", ")}.` : `The server at ${res.base_url} answers, but serves no model.`));
+    if (res.note) out.append(notice("warn", res.note));
+  }));
+  testBtn.addEventListener("click", () => asking(testBtn, async () => {
+    const res = await api("/api/remote/test", { method: "POST", body: { ...remoteBody(), name: name.value.trim() || undefined } });
+    if (!name.value.trim()) name.value = res.asked;
+    out.append(notice("ok", `Connected: ${res.model} answered one small request in ${res.latency_ms} ms.`));
+    if (res.note) out.append(notice("warn", res.note));
+  }));
+  const remoteNote = h("div", {},
+    notice("info", "The model runs on your server; this computer only sends it requests. Start the server where the GPU is, for example with `vllm serve Qwen/Qwen2.5-7B-Instruct --api-key ...`, and give its address here. There is no API bill, so no cost cap is needed."),
+    notice("warn", "Give a key unless the address is this computer (an SSH tunnel to `localhost`). A public tunnel address can be found by others, and without a key anyone who finds it can use your GPU."),
+    h("p", { class: "small muted" }, "Limits: Inside the model needs the model's weights on this computer, so it does not work with a remote server. If the connection is slow or drops, calls are retried and a call that takes longer than 300 seconds is cut (", h("code", {}, "aim run --timeout"), "); samples that still fail are counted on the card. ",
+      h("a", { href: "https://punctualprocrastinator.github.io/aim-playground/guides/remote-gpu/", target: "_blank", rel: "noopener" }, "Guide: remote GPU"), "."));
   const f = {
+    remoteUrl: field("Server address", remoteUrl, "where the server answers; /v1 is added when you leave it out"),
+    server: field("Short name for this server", server, "only needed for a second server, e.g. colab"),
     service: field("Service", service, "the gateway's short name; its key goes to SERVICE_API_KEY"),
     name: field("Model name", name),
     baseUrl: field("Base URL", baseUrl, "the gateway's OpenAI-compatible endpoint"),
@@ -116,8 +151,11 @@ function renderAdded(section, data) {
   const sync = () => {
     const k = kinds[provider.value];
     f.name.wrap.querySelector(".hint").textContent = ` — ${k.hint}`;
+    const isRemote = k.id === "remote";
     f.service.wrap.hidden = f.baseUrl.wrap.hidden = k.id !== "openai-api";
-    f.key.wrap.hidden = f.keyEnv.wrap.hidden = prices.hidden = !k.paid;
+    f.remoteUrl.wrap.hidden = f.server.wrap.hidden = remoteNote.hidden = fetchBtn.hidden = testBtn.hidden = !isRemote;
+    f.key.wrap.hidden = f.keyEnv.wrap.hidden = !(k.paid || isRemote);
+    prices.hidden = !k.paid;
     f.providerEnv.wrap.hidden = k.id !== "other";
     if (k.id === "aim") name.value = "mock";
   };
@@ -127,8 +165,9 @@ function renderAdded(section, data) {
   add.addEventListener("click", async () => {
     clear(out);
     const num = (el) => (el.value === "" ? undefined : Number(el.value));
-    const body = { provider: provider.value, name: name.value.trim(), service: service.value.trim() || undefined,
-      base_url: baseUrl.value.trim() || undefined, api_key: key.value || undefined, key_env: keyEnv.value.trim() || undefined,
+    const isRemote = provider.value === "remote";
+    const body = { provider: provider.value, name: name.value.trim(), service: (isRemote ? server : service).value.trim() || undefined,
+      base_url: (isRemote ? remoteUrl : baseUrl).value.trim() || undefined, api_key: key.value || undefined, key_env: keyEnv.value.trim() || undefined,
       provider_env: providerEnv.value.trim() || undefined,
       prices: { input: num(pIn), output: num(pOut), input_cache_write: num(pWrite), input_cache_read: num(pRead) },
       max_tokens: num(maxTokens) };
@@ -139,22 +178,33 @@ function renderAdded(section, data) {
       renderAdded(section, { ...data, added: (await api("/api/models")).added });
     } catch (error) { key.value = ""; out.append(errorBox(error)); }
   });
+  const tested = h("div", { "aria-live": "polite" });
   append(clear(section), [h("h2", { id: "add-h" }, "Your models"),
-    h("p", { class: "small muted" }, "Add any model Inspect can run: a hosted API, an OpenAI-compatible gateway, a local model or another Inspect provider. Added models are offered on the Run screen and last until Studio stops. A key you give here is held in memory only: never written anywhere, never shown again."),
+    h("p", { class: "small muted" }, "Add any model Inspect can run: a hosted API, an OpenAI-compatible gateway, a GPU server of your own on another machine, a local model or another Inspect provider. Added models are offered on the Run screen and last until Studio stops. A key you give here is held in memory only: never written anywhere, never shown again."),
     data.added.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Model", "Provider", "Key", "Prices", ""].map((c) => h("th", { scope: "col" }, c)))),
       h("tbody", {}, data.added.map((m) => h("tr", {},
-        h("td", {}, h("code", {}, m.model), m.problem ? notice("warn", m.problem) : null),
+        h("td", {}, h("code", {}, m.model), m.problem ? notice("warn", m.problem) : null, m.note ? notice("warn", m.note) : null),
         h("td", {}, kinds[m.provider]?.label ?? m.provider, m.base_url ? h("div", { class: "small muted path" }, m.base_url) : null),
         h("td", {}, keyText(m)), h("td", { class: "small" }, priceCell(m)),
         h("td", {}, h("div", { class: "row" }, useLink(m.model),
+          m.remote ? h("button", { type: "button", "aria-label": `Test connection to ${m.model}`, onclick: async (event) => {
+            const button = event.currentTarget;
+            clear(tested);
+            button.disabled = true;
+            try {
+              const res = await api("/api/remote/test", { method: "POST", body: { model: m.model } });
+              tested.append(notice("ok", `Connected: ${res.model} answered one small request in ${res.latency_ms} ms.`));
+            } catch (error) { tested.append(errorBox(error)); } finally { button.disabled = false; }
+          } }, "Test connection") : null,
           h("button", { type: "button", class: "danger", onclick: async () => {
             await api(`/api/models/added?model=${encodeURIComponent(m.model)}`, { method: "DELETE" });
             renderAdded(section, { ...data, added: (await api("/api/models")).added });
           } }, "Remove"))))))) : h("p", {}, "No models added yet."),
+    tested,
     h("details", { open: !data.added.length }, h("summary", {}, h("strong", {}, "Add model")),
       h("div", { class: "split" },
-        h("div", {}, field("Provider", provider).wrap, f.service.wrap, f.name.wrap, f.baseUrl.wrap, f.providerEnv.wrap),
+        h("div", {}, field("Provider", provider).wrap, f.service.wrap, f.remoteUrl.wrap, f.name.wrap, served, f.baseUrl.wrap, f.providerEnv.wrap, f.server.wrap),
         h("div", {}, f.key.wrap, f.keyEnv.wrap)),
-      prices, h("div", { class: "row" }, add), out)]);
+      remoteNote, prices, h("div", { class: "row" }, add, fetchBtn, testBtn), out)]);
   sync();
 }

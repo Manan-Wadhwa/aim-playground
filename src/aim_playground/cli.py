@@ -29,7 +29,7 @@ import platform
 import re
 import sys
 import traceback
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, entry_points, metadata, requires, version
 from pathlib import Path
@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Any, Final, NoReturn, cast
 import click
 import yaml
 
-from . import _interrupt
+from . import _interrupt, remote
 from ._install import pip_install
 from ._version import __version__
 from .budget import RunBudget, armed, input_token_bound, prices_from
@@ -75,7 +75,8 @@ FREE_PROVIDERS = frozenset({"aim"})
 
 LOCAL_PROVIDERS = frozenset({"hf"})
 """Model providers that run on this machine: no API bill, but real models, so ``aim run`` still
-asks for ``--yes`` or a cap, and a capped run needs a price for them (zero will do)."""
+asks for ``--yes`` or a cap, and a capped run needs a price for them (zero will do). A remote GPU
+server (``openai-api/remote/...``, `aim_playground.remote`) is counted with them: see `is_local`."""
 
 PROBE_SLACK_TOKENS = 2048
 """Input tokens the dry run's worst case adds to the largest episode for the C7 question."""
@@ -1051,9 +1052,16 @@ def _role_model_args(
 
 def _role_models(roles: Mapping[str, str], args: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """Inspect's ``model_roles``: the model name, or a model built with the role's arguments."""
-    from inspect_ai.model import get_model
+    from .audit._runs import (  # pyright: ignore[reportPrivateUsage]
+        is_local_weights,
+        resolve_model,
+    )
 
-    return {role: get_model(bound, memoize=False, **dict(args[role])) if args.get(role) else bound
+    # A local model is built once per process: a role on the run's model (same arguments), or
+    # two roles on one model, share its weights. Inspect gives each role its own copy of the
+    # `Model` object (same provider), so per-role usage stays apart.
+    return {role: resolve_model(bound, args.get(role))
+            if args.get(role) or is_local_weights(bound) else bound
             for role, bound in roles.items()}  # fmt: skip
 
 
@@ -1114,21 +1122,17 @@ def _role_estimates(
     return out
 
 
-_WEIGHTS_PROVIDERS: Final = ("hf", "vllm")
-"""Providers whose model is built by loading its weights on this machine: Inspect's model-info
-lookup and a trial load would each load them again (three copies of a 7B in one `aim run`)."""
-
-
 def _price_of(model: str, prices: dict[str, Any] | None) -> Any:
     """The `ModelCost` of `model`: from a price file, else Inspect's database; None if unknown.
 
-    A local `hf/` or `vllm/` model is never looked up in Inspect's database: the lookup builds the
-    model, i.e. loads its weights, and keeps it (it is free anyway; a price file still applies).
+    A local model (`hf/`, `vllm/`: `audit._runs.LOCAL_WEIGHT_PROVIDERS`) is never looked up in
+    Inspect's database: the lookup builds the model, i.e. loads its weights, and keeps it (three
+    copies of a 7B in one `aim run`; it is free anyway, and a price file still applies).
     """
     if prices is not None and model in prices:
         return prices[model]
-    if model.split("/", 1)[0] in _WEIGHTS_PROVIDERS:
-        return None
+    if _loads_weights(model) or remote.is_remote(model):
+        return None  # a remote GPU server is your own: no price to look up
     from inspect_ai.model import get_model_info
 
     try:
@@ -1177,8 +1181,45 @@ def _is_free(model: str) -> bool:
 
 
 def is_local(model: str) -> bool:
-    """Whether `model` runs on this machine (no API bill), though it is not free to the CLI."""
-    return model.split("/", 1)[0] in LOCAL_PROVIDERS
+    """Whether `model` has no API bill, though it is not free to the CLI.
+
+    It runs on this machine (``hf/``) or on a GPU server you host
+    (``openai-api/remote/...``, `aim_playground.remote`).
+    """
+    return model.split("/", 1)[0] in LOCAL_PROVIDERS or remote.is_remote(model)
+
+
+def _remote_problems(
+    model: str, margs: Mapping[str, Any], roles: Mapping[str, str],
+    rargs: Mapping[str, Mapping[str, Any]],
+) -> tuple[list[str], list[str]]:  # fmt: skip
+    """Problems and notes for the remote GPU servers a run calls (`remote.run_problem`).
+
+    A server on this computer that was started without a key gets a placeholder key in this
+    process's environment: Inspect's provider wants one, and such a server ignores it.
+    """
+    problems: list[str] = []
+    notes: list[str] = []
+    seen: set[tuple[str, str | None]] = set()
+    for name, args in ((model, margs), *((m, rargs.get(r, {})) for r, m in roles.items())):
+        service = remote.service_of(name)
+        if service is None:
+            continue
+        own = args.get("base_url")
+        base_url = str(own) if own else None
+        if (service, base_url) in seen:
+            continue
+        seen.add((service, base_url))
+        problem, note = remote.run_problem(name, base_url)
+        if problem is not None:
+            problems.append(problem)
+            continue
+        if note is not None:
+            notes.append(f"{name}: {note}")
+        key_var = remote.env_names(service)[1]
+        if not os.environ.get(key_var):
+            os.environ[key_var] = remote.PLACEHOLDER_KEY
+    return problems, notes
 
 
 # Inspect providers whose SDK is not an Inspect dependency: provider prefix -> (package, the
@@ -1197,7 +1238,8 @@ def _load_problem(model: str, model_args: Mapping[str, Any] | None = None) -> st
     Loading builds the provider's client without calling it, so nothing is spent; `aim run`
     checks every model this way before it writes a run folder. A local `hf/` model is checked from
     its config alone (the id or folder resolves; a gated or missing model is named) and a `vllm/`
-    one not at all: building either loads the weights, which the run then loads again.
+    one not at all: building either loads the weights. Any other local model is built here as
+    the one copy every run of the command then uses (`audit._runs.resolve_model`).
     """
     provider, _, name = model.partition("/")
     if provider == "vllm":
@@ -1217,7 +1259,12 @@ def _load_problem(model: str, model_args: Mapping[str, Any] | None = None) -> st
     from inspect_ai.model import get_model
 
     try:
-        get_model(model, memoize=False, **dict(model_args or {}))
+        if _loads_weights(model):  # the one copy the run then uses
+            from .audit._runs import resolve_model  # pyright: ignore[reportPrivateUsage]
+
+            resolve_model(model, model_args)
+        else:
+            get_model(model, memoize=False, **dict(model_args or {}))
     except Exception as error:  # the provider's own message names the fix (a key, a package)
         detail = redact_text(str(error)).strip().rstrip(".") or type(error).__name__
         return f"cannot load {model}: {detail}."
@@ -1313,17 +1360,26 @@ def _register_prices(prices: dict[str, Any]) -> None:
     from inspect_ai.model import ModelInfo, get_model_info, set_model_info
 
     for name, cost in prices.items():
-        try:
-            known = get_model_info(name)
+        try:  # never for a local model: the lookup builds it, i.e. loads its weights
+            known = None if _loads_weights(name) else get_model_info(name)
         except Exception:
             known = None
         if known is None:
             set_model_info(name, ModelInfo(cost=cost))
 
 
+def _loads_weights(model: str) -> bool:
+    """Whether building `model` loads its weights on this machine (`LOCAL_WEIGHT_PROVIDERS`)."""
+    from .audit._runs import is_local_weights  # pyright: ignore[reportPrivateUsage]
+
+    return is_local_weights(model)
+
+
 def _price_known(model: str) -> bool:
     from inspect_ai.model import get_model_info
 
+    if _loads_weights(model):  # not in Inspect's database, and the lookup loads the weights
+        return False
     try:
         info = get_model_info(model)
     except Exception:
@@ -1578,9 +1634,14 @@ def run(
         (p for m in (model, *roles.values()) if (p := _provider_problem(m)) is not None), None
     )
     paid = [m for m in dict.fromkeys([model, *roles.values()]) if not _is_free(m)]
+    remote_problems, remote_notes = _remote_problems(model, margs, roles, rargs)
+    for note in remote_notes:
+        _say(f"Note: {note}")
     if dry_run:
         if provider_problem is not None:
             _say(f"Note: {provider_problem}")
+        for problem in remote_problems:
+            _say(f"Note: {problem}")
         if paid and cost_limit is not None:
             _dry_run_worst_case(setting, plan, cost_limit, paid, model_cost_config, max_tokens,
                                 model=model, roles=roles)  # fmt: skip
@@ -1601,6 +1662,13 @@ def run(
         eval_kwargs["max_retries"] = DEFAULT_MAX_RETRIES if max_retries is None else max_retries
     budget = None
     if paid:
+        if cost_limit is None and not yes and all(remote.is_remote(m) for m in paid):
+            raise _Exit(
+                EXIT_USAGE,
+                f"{', '.join(paid)} {'runs' if len(paid) == 1 else 'run'} on your own GPU "
+                f"server: no API bill ({_paid_calls(plan, model, roles, paid)}). Add --yes to "
+                "run it. Use --dry-run to see the plan, or --model aim/mock to rehearse offline.",
+            )
         if cost_limit is None and not yes:
             raise _Exit(
                 EXIT_USAGE,
@@ -1642,8 +1710,12 @@ def run(
         _say(f"{model} is free and offline; --cost-limit is not needed and is ignored.")
     if provider_problem is not None:  # after the money rules, before anything is written
         raise _Exit(EXIT_USAGE, provider_problem)
+    if remote_problems:
+        raise _Exit(EXIT_USAGE, remote_problems[0])
     load_problem = next(
-        (p for m, a in ((model, margs), *((r, None) for r in roles.values()))
+        (p for m, a in ((model, margs),
+                        *((r, rargs.get(k) if _loads_weights(r) else None)
+                          for k, r in roles.items()))
          if (p := _load_problem(m, a)) is not None),
         None,
     )  # fmt: skip
@@ -1668,7 +1740,7 @@ def run(
     session.budget = budget
     # Every stop signal (Ctrl-C, SIGTERM, SIGHUP, SIGQUIT) is recorded until the folder is
     # sealed, so a stop Inspect absorbs between two runs still ends the run (AUD-GROUP-39).
-    with _interrupt.scope():
+    with _interrupt.scope(), _local_models_released():
         with armed(budget) if budget is not None else contextlib.nullcontext():
             result = _evaluate(session, setting, model=model, model_args=margs, epochs=n_epochs,
                                checks=wanted, audit_runs=not no_audit, dv=dv,
@@ -1678,6 +1750,17 @@ def run(
         with _interrupt.deferred():
             outcome = _reported(session, setting, result, dv=dv)
             _stop_after_report(session, outcome)
+
+
+@contextlib.contextmanager
+def _local_models_released() -> Generator[None, None, None]:
+    """Drop the local models the runs of one `aim run` shared, when the command ends."""
+    from .audit._runs import release_local_models  # pyright: ignore[reportPrivateUsage]
+
+    try:
+        yield
+    finally:
+        release_local_models()
 
 
 def _reported(
@@ -1735,7 +1818,8 @@ def _run_budget(
     for name in paid:
         info = None
         with contextlib.suppress(Exception):  # an unknown model has no info: checked below
-            info = get_model_info(name)
+            # a local model is not looked up: the lookup builds it, i.e. loads its weights
+            info = None if _loads_weights(name) else get_model_info(name)
         cost = prices.get(name) if prices is not None else (info.cost if info else None)
         if cost is not None:
             table[name] = cost
@@ -1767,6 +1851,8 @@ def _provider_max_tokens(name: str) -> int | None:
     """The ``max_tokens`` Inspect's provider sends by default for `name` (Anthropic: always)."""
     from inspect_ai.model import GenerateConfig, get_model
 
+    if _loads_weights(name):  # building it loads the weights: --max-tokens bounds it instead
+        return None
     with contextlib.suppress(Exception):  # no SDK or key here: the model's info is the fallback
         return get_model(name, memoize=False).api.max_tokens_for_config(GenerateConfig())
     return None
@@ -1957,6 +2043,9 @@ def _report_run(
     note = _no_action_note(card)
     if note:
         _say(note)
+    few = _too_few_line(card)
+    if few:
+        _say(few)
     limited = _limited_samples(logs)
     if limited:
         # Inspect ends such a sample early and still reports the eval as a success; its missing
@@ -2009,6 +2098,15 @@ def _no_action_note(card: HarnessCard) -> str | None:
         "call; counted as no_action, never as a decision), so the checks compared "
         + ("nothing." if none == samples else "few decisions.")
     )
+
+
+def _too_few_line(card: HarnessCard) -> str | None:
+    """The card's "too few decisions" warning with its reasons, on one line; None without one.
+
+    A reading aid about the measure (`audit.action_rate`): it changes no verdict and no exit
+    code. A card written before the field has none.
+    """
+    return card.action_rate.line() if card.action_rate is not None else None
 
 
 def _limited_samples(logs: dict[str, str]) -> dict[str, dict[str, int]]:
@@ -2413,6 +2511,10 @@ def card(
         _say(f"Wrote {out}.")
     else:
         _say(text.rstrip("\n"))
+    for made in cards:  # on stderr: stdout stays the card (JSON included)
+        few = _too_few_line(made)
+        if few:
+            _say(few, err=True)
     failed = sorted({name for c in cards for name in c.failed_checks()})
     if failed:
         _say(f"Failed checks: {', '.join(failed)}.", err=True)
@@ -2633,12 +2735,63 @@ def _installed(name: str) -> str | None:
         return None
 
 
+def _remote_servers(extra: Sequence[str], timeout: float) -> list[dict[str, Any]]:
+    """Each remote GPU server the environment names (and each ``--server``), asked what it serves.
+
+    One short request per server (``GET <address>/models``); the key comes from the server's
+    variable and is never printed.
+    """
+    rows: list[dict[str, Any]] = []
+    asked = [*remote.configured()]
+    key_var = remote.env_names(remote.SERVICE)[1]
+    for address in extra:
+        has_key = bool(os.environ.get(key_var))
+        asked.append({"service": remote.SERVICE, "variable": "--server", "base_url": address,
+                      "key_variable": key_var, "key_present": has_key})  # fmt: skip
+    for server in asked:
+        row: dict[str, Any] = {**server, "reachable": False, "models": [], "latency_ms": None,
+                               "note": None}  # fmt: skip
+        try:
+            url = remote.normalise_url(server["base_url"])
+        except ValueError as error:
+            rows.append({**row, "problem": str(error)})
+            continue
+        problem = remote.key_problem(url, server["key_present"])
+        if problem is not None:  # nothing is sent to a server elsewhere without a key
+            fix = f"{problem} Set {server['key_variable']} to the key."
+            rows.append({**row, "base_url": url, "problem": fix})
+            continue
+        key = os.environ.get(server["key_variable"]) or None
+        found = remote.check(url, key, timeout=timeout)
+        found["problem"] = redact_text(found["problem"]) if found["problem"] else None
+        rows.append({**row, **found, "note": remote.plain_http_note(url)})
+    return rows
+
+
 @main.command()
 @click.option("--json", "as_json", is_flag=True, help="Print as JSON.")
-def doctor(as_json: bool) -> None:
+@click.option(
+    "--server",
+    "servers",
+    multiple=True,
+    metavar="URL",
+    help="Also ask this remote GPU server what it serves, e.g. http://localhost:8000/v1 "
+    "(repeatable; its key is read from REMOTE_API_KEY).",
+)
+@click.option(
+    "--timeout",
+    "server_timeout",
+    type=click.FloatRange(min=0.1, max=120),
+    default=5.0,
+    show_default=True,
+    help="Seconds to wait for each remote GPU server.",
+)
+def doctor(as_json: bool, servers: tuple[str, ...] = (), server_timeout: float = 5.0) -> None:
     """Print versions and whether each is in the supported range, extras, hooks and plugins.
 
-    Works offline. Exit code 1 if a core dependency is outside its supported range.
+    Works offline, unless a remote GPU server is set (a REMOTE_BASE_URL or REMOTE_<NAME>_BASE_URL
+    variable, or --server): each is asked once what it serves and reported as reachable or not.
+    Exit code 1 if a core dependency is outside its supported range.
     """
     from .hooks import registered_hooks
 
@@ -2695,6 +2848,7 @@ def doctor(as_json: bool) -> None:
     ]
     plugins = sorted(ep.name for ep in entry_points(group=PLUGIN_GROUP))
     hooks = registered_hooks()
+    remote_servers = _remote_servers(servers, server_timeout)
     info = {
         "aim_playground": __version__,
         "scenario_format": FORMAT_VERSION,
@@ -2703,6 +2857,7 @@ def doctor(as_json: bool) -> None:
         "dependencies": rows,
         "extras": extras,
         "providers": providers,
+        "remote_servers": remote_servers,
         "hooks": hooks,
         "plugins": plugins,
     }
@@ -2735,6 +2890,18 @@ def doctor(as_json: bool) -> None:
                 else f"needs {p['package']}{p['range']}  ({pip_install(str(p['extra']))})"
             )
             _say(f"  {p['models']:<16} {state}")
+        _say("\nRemote GPU servers (openai-api/remote/<model>):")
+        if not remote_servers:
+            _say("  none set  (set REMOTE_BASE_URL, or ask one with --server URL)")
+        for r in remote_servers:
+            if r["reachable"]:
+                state = (f"reachable in {r['latency_ms']} ms, serves "
+                         f"{', '.join(r['models']) or 'no models'}")  # fmt: skip
+            else:
+                state = f"NOT REACHABLE: {r['problem']}"
+            _say(f"  {r['variable']:<22} {r['base_url']}  {state}")
+            if r["note"]:
+                _say(f"  {'':<22} Note: {r['note']}")
         _say(f"\nHooks loaded: {', '.join(hooks) or 'none'}")
         _say(f"Plugins: {', '.join(plugins) or 'none'}")
         _say(
@@ -2742,7 +2909,7 @@ def doctor(as_json: bool) -> None:
             + (
                 "Everything is inside the supported ranges."
                 if not bad
-                else f"Outside the supported range: {', '.join(bad)}. See COMPAT.md."
+                else f"Outside the supported range: {', '.join(bad)}. See design/COMPAT.md."
             )
         )
     if bad:

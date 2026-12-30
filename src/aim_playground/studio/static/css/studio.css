@@ -156,6 +156,13 @@ a.id { text-decoration-color: color-mix(in srgb, var(--action) 35%, transparent)
 .notice.ok { border-color: var(--state-success); }
 .notice.ok > svg { color: var(--state-success); }
 .notice.info > svg { color: var(--info); }
+/* the measure rests on too few scored episodes: a banner at the head of the card (icon, the
+   sentence in the text colour, a heavy rule in the warning colour; never colour alone) */
+.notice.too-few { border-left-width: 0.4rem; padding: 0.75rem 1rem; margin: 0 0 1rem; }
+.notice.too-few p { margin: 0 0 0.35rem; max-width: 75ch; }
+.notice.too-few p:last-child { margin-bottom: 0; }
+.notice.too-few .too-few-line { font-size: 1.05rem; }
+.too-few-mark { margin-top: 0.2rem; }
 .problems li { margin-bottom: 0.5rem; white-space: pre-wrap; }
 svg.icon { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 

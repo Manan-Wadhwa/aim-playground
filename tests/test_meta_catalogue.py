@@ -1,4 +1,4 @@
-"""Keeps TEST_PLAN.md and the test files in sync: one catalogue id per test, both ways."""
+"""Keeps tests/TEST_PLAN.md and the test files in sync: one catalogue id per test, both ways."""
 
 import ast
 import re
@@ -34,11 +34,11 @@ def test_every_test_has_a_unique_catalogue_id():
 
 
 def test_catalogue_and_tests_agree():
-    """META-003 Every id in TEST_PLAN.md has a test and every test id is in TEST_PLAN.md."""
-    plan = (H.HARNESS / "TEST_PLAN.md").read_text(encoding="utf-8")
+    """META-003 Every id in tests/TEST_PLAN.md has a test and every test id is in tests/TEST_PLAN.md."""
+    plan = (H.HARNESS / "tests/TEST_PLAN.md").read_text(encoding="utf-8")
     in_plan = set(re.findall(r"^\| ((?:[A-Z][A-Z0-9]*-)+\d{3}) \|", plan, re.M)) - {
         f"SMOKE-{i:03d}" for i in range(1, 12)
     }
     in_tests = set(ids_in_tests())
-    assert in_tests - in_plan == set(), "tests missing from TEST_PLAN.md"
-    assert in_plan - in_tests == set(), "TEST_PLAN.md entries without a test"
+    assert in_tests - in_plan == set(), "tests missing from tests/TEST_PLAN.md"
+    assert in_plan - in_tests == set(), "tests/TEST_PLAN.md entries without a test"

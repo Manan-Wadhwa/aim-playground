@@ -65,3 +65,6 @@ start it. Or write the scenario as a text file and run it with the `aim` command
 [Write a scenario](authoring/write-a-scenario.md).
 
 **Use Python.** Go to the [Quickstart](quickstart.md).
+
+**Plan a run of your own.** Before you pay for a real model, read
+[How many runs do I need?](runs-needed.md) It shows how large a run has to be before its numbers mean anything.

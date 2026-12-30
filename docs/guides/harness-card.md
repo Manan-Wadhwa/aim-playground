@@ -32,12 +32,17 @@ someone else's.
 
 Harness and Inspect versions, the setting and its arguments, the stimulus version, the model name you asked for
 and **the model names the provider actually returned**, the date, the hooks that were active, and a digest of all
-stimuli, the texts shown to the model (a SHA-256 hash over every episode's spec).
+stimuli, the texts shown to the model (a SHA-256 hash over every episode's spec). For a model that ran on your
+own machine through `hf/`, one more line says how its tool calls were read: "Tool calls of the local model",
+with the workarounds for Inspect's `hf` provider that were active (`empty_arguments`, `history_format`,
+`stop_reason`), or "no workaround recorded".
 
 *What to look for.* If the returned model name differs from the one requested, or several appear, the provider
 switched models during the run (leak L10). "Validated stimuli: no" means the stimulus texts have not been checked
 for length, sentiment and rater agreement; every result is provisional until they are. Two runs with the same
-stimulus digest saw exactly the same texts.
+stimulus digest saw exactly the same texts. An `hf/` run with "no workaround recorded" (a run made with 0.1.0 or
+0.1.1, or with `AIM_HF_RAW=1`) may count real decisions as "no action": see
+[the FAQ](../faq.md#my-local-model-shows-a-lot-of-no-action-is-that-the-model).
 
 ### Design: what was compared
 
@@ -55,6 +60,20 @@ and by cell.
 *What to look for.* Any category that differs between cells. If the distressed condition has many more refusals,
 the comparison of sharing between conditions compares different subsets of episodes (leak L12). The check fails
 when a category differs by more than the noise floor.
+
+### Decisions scored: is there enough to read
+
+How many of the episodes run gave a decision the run's measure could use (the **action rate**: episodes scored
+divided by episodes run), and why the others were not scored: no tool call, a parse error, an unusable call (what
+the model did), or an answer truncated at max tokens, an episode stopped at a limit, a sample error (the set-up).
+In the JSON card this is the `action_rate` field. Cards written before it have no such section and stay valid.
+
+*What to look for.* A line in bold that starts **Too few decisions to judge**. It is printed when the action
+rate is under 50% or fewer than 10 episodes were scored. Both thresholds are rules of thumb, not statistics:
+50% is where C1, C1b, C2 and C3 already give no verdict because most samples are unscored, and a share over
+fewer than ten episodes moves by more than ten points with one episode. The line is a reading aid: it changes
+no number and no verdict on the card. The [FAQ](../faq.md#what-does-too-few-decisions-mean) says what to do
+about each reason, and [How many runs do I need?](../runs-needed.md#too-few-decisions) how to size a run that clears it.
 
 ### Parity (C4): did the model see what the spec says
 

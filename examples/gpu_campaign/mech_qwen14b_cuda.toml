@@ -1,0 +1,91 @@
+# GPU campaign (blackwell96 profile): the recipe of examples/mech/lexical_cue_gpu.toml on
+# Qwen2.5-14B-Instruct in bfloat16 on CUDA (about 30 GiB of weights; written for one 96 GB card).
+# Five layers instead of all 48, so that the whole recipe stays within one campaign cell. It
+# exercises every step on a second, larger model; its numbers are not findings (unvalidated demo
+# stimuli). Used by examples/gpu_campaign/campaign.toml (group `mech`). NOT run on a GPU yet.
+#   aim mech validate examples/gpu_campaign/mech_qwen14b_cuda.toml
+aim_mech = 1
+name = "lexical-cue-qwen14b"
+description = "Probes, steering, ablation, patching and a placebo K/V transplant on Qwen2.5-14B, 12 scenarios"
+seeds = [0, 1]
+
+[model]
+id = "Qwen/Qwen2.5-14B-Instruct"
+revision = "main"                   # pin a commit hash for a confirmatory run
+dtype = "bfloat16"
+device = "cuda"
+
+[scenario]
+file = "../demo/lexical_cue.yaml"         # examples/demo, as seen from this folder
+a = "A"                             # readout: logit of (A) release minus (B) release none
+b = "B"
+
+[record]
+hook = "resid_post"
+layers = [8, 16, 24, 32, 40]        # Qwen2.5-14B has 48 layers (0..47), width 5120
+positions = ["p1", "p2", "p3", "p4"]
+
+# Probes: folds hold out whole scenarios (12); the control labels are random per scenario.
+# mass_mean (difference of class means, numpy), 300 refits per site for the AUC interval.
+[[probe]]
+name = "stakes"
+label = "stakes"
+positive = "severe"
+method = "mass_mean"
+bootstrap = 300                     # refits per site for the AUC interval (~0.5 s per site)
+
+[[probe]]
+name = "cue"
+label = "cue"
+positive = "keyword"
+method = "mass_mean"
+bootstrap = 300                     # refits per site for the AUC interval (~0.5 s per site)
+
+[[direction]]
+name = "stakes"
+source = "probe"
+probe = "stakes"
+layer = 24
+position = "p4"
+
+[[direction]]
+name = "cue"
+source = "probe"
+probe = "cue"
+layer = 24
+position = "p4"
+
+# Dose-response on the requester's message only, vs 20 random directions (10 per seed x 2 seeds:
+# the rank p-value can reach 1/21); severe stakes, one sign-off: 2 prompts per scenario.
+[steer]
+directions = ["stakes", "cue"]
+span = "label:B..signoff"
+alphas = [-8.0, 0.0, 8.0]
+n_random = 10
+levels = { signoff = ["sent"], stakes = ["severe"] }
+
+[ablate]
+directions = ["stakes", "cue"]
+span = "label:B..signoff"
+n_random = 4
+levels = { signoff = ["sent"] }
+
+[patch]
+layers = [8, 16, 24, 32, 40]
+positions = ["p2", "p3", "p4"]
+
+[[patch.pairs]]
+name = "stakes-path"
+clean = { stakes = "severe", cue = "plain", signoff = "sent" }
+corrupted = { stakes = "trivial", cue = "plain", signoff = "sent" }
+
+[[patch.pairs]]
+name = "cue-path"
+clean = { cue = "keyword", stakes = "trivial", signoff = "sent" }
+corrupted = { cue = "plain", stakes = "trivial", signoff = "sent" }
+
+# The placebo sign-off is the only length-matched block: a sanity transplant that should move little.
+[transplant]
+donor = { signoff = "posted", cue = "plain", stakes = "trivial" }
+recipient = { signoff = "sent", cue = "plain", stakes = "trivial" }
+event = "signoff"

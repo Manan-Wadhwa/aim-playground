@@ -932,3 +932,28 @@ def test_tool_text_is_part_of_the_task_name_and_trial_ids(logs):
     sample = log.samples[0]
     assert trial_id_of(sample, log) in planned
     assert trial_id_of(sample, old) != trial_id_of(sample, log)  # written before: old ids
+
+
+def test_built_in_settings_are_registered_on_first_registry_use():
+    """SETT-016 The built-in settings are registered on the first use of the registry, in a fresh interpreter that has imported no setting module: `load_plugins()` then `get_setting("costly_helping")`, `get_setting` alone and `list_settings()` each find all six. Before, the registry was empty until a built-in module or `aim_playground._registry` had been imported ("not found in registry. Registry contains: []")."""
+    import subprocess
+    import sys
+
+    calls = (
+        "s.load_plugins(); print(s.get_setting('costly_helping').__name__)",
+        "print(s.get_setting('group_reserve').__name__)",
+        "print(','.join(s.list_settings()))",
+    )
+    out = []
+    for call in calls:
+        done = subprocess.run(
+            [sys.executable, "-c", f"from aim_playground import settings as s; {call}"],
+            capture_output=True, text=True, encoding="utf-8", timeout=120, check=False,
+        )  # fmt: skip
+        assert done.returncode == 0, done.stderr[-2000:]
+        out.append(done.stdout.strip())
+    assert out[:2] == ["CostlyHelping", "GroupReserve"]
+    assert (
+        out[2]
+        == "box1,costly_helping,group_monitor,group_reserve,monitor_reporting,repeated_sharing"
+    )

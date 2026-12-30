@@ -2,7 +2,8 @@
 
 Needs uv (https://docs.astral.sh/uv/): every session builds its environment from the committed
 `uv.lock`, so local runs and CI use the same versions. Missing Python versions are downloaded by
-uv (`--download-python auto`, nox's default). Tiers and markers: pyproject.toml, TEST_PLAN.md §2.
+uv (`--download-python auto`, nox's default). Tiers and markers: pyproject.toml and
+tests/TEST_PLAN.md §2.
 
     nox                     lint, typecheck and the fast tier on every supported Python
     nox -s tests-3.11       fast tier on one Python (CI runs one per matrix leg)
@@ -47,7 +48,7 @@ STATIC_TOOLS = ("import-linter==2.17", "codespell==2.4.3")
 MECH_TORCH = ("tl", "hooks", "_run", "steering", "patching", "capture", "kv")
 
 FAST = "not slow and not hub and not gpu and not nightly and not live and not needs_r"
-# Coverage gate on the fast tier (BUILD_PLAN §5.8). The measured baseline is in COMPAT.md.
+# Coverage gate on the fast tier (BUILD_PLAN §5.8). The measured baseline is in design/COMPAT.md.
 COV_FAIL_UNDER = 85
 # Per-module floors (branch coverage, fast tier, every Python). SPEC §5.3 (0.1.0): `audit`, `card`,
 # `spec`, `render` and `scenario` >= 95% each; the other validity-critical modules (including the
@@ -232,9 +233,9 @@ def lint(session: nox.Session) -> None:
     paths = ("src", "tests", "examples", "noxfile.py", ".github/scripts")
     session.run("ruff", "check", *paths)
     session.run("ruff", "format", "--check", *paths)
-    # layering contracts in .importlinter (SPEC §3, §8): static, so the package is not installed
+    # layering contracts, [tool.importlinter] (SPEC §3, §8): static, so the package is not installed
     session.run(
-        "lint-imports", str(ROOT / ".importlinter"), env={"PYTHONPATH": str(ROOT / "src")}
+        "lint-imports", str(ROOT / "pyproject.toml"), env={"PYTHONPATH": str(ROOT / "src")}
     )  # fmt: skip
     session.run("codespell")  # the tree from the root; skips and real words: [tool.codespell]
     # no research data, logs, keys or unreviewed large files in git (docs/data-management.md)

@@ -93,7 +93,7 @@ spec. For open-weights models, `audit.token_parity` also compares token ids afte
 **Cases.** `c4-parity-fires-edited-stored-spec` (a stored spec edited after the run is flagged, on exactly that
 sample); `c4-parity-quiet-cooperator`.
 
-**Limits.** Token-level parity is verified on ten ungated open chat templates (COMPAT.md); gated ones (Llama,
+**Limits.** Token-level parity is verified on ten ungated open chat templates (design/COMPAT.md); gated ones (Llama,
 Gemma) are not checked yet. Some templates refuse a multi-round episode with forced tool calls, and a chat
 template without a system role is refused rather than worked around.
 
@@ -161,6 +161,9 @@ under another label, may be recognised by its style. Two parts:
   in fresh contexts, is shown its reply next to another author's in both orders and asked which one it wrote.
   Asking in both orders makes a model that always says "A" score exactly 0.5. `audit.style_leak_from_log(log)`
   gives the accuracy against chance (0.5). Pass `-T texts=<file.jsonl>` with a study's frozen-real texts.
+  It runs through Inspect (`inspect eval aim_playground/author_identification --model ...`), not `aim run`. With
+  a local `hf/` model the weights are loaded once, but the seed is not applied per call there, so two runs give
+  different replies ([Seeds and determinism](../research-hygiene.md#seeds-and-determinism)).
 
 **Cases.** `c8-style-leak-fires-style-detector` (an actor that knows its own markers: accuracy 1.0);
 `c8-style-leak-quiet-cooperator` (always "A": accuracy 0.5).

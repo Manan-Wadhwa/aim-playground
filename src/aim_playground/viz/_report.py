@@ -78,6 +78,9 @@ def _amount(view: RunView, v: float) -> str:
 def summary(view: RunView) -> str:
     """Two to four plain sentences: the effects (every level), the placebos, and the checks."""
     parts: list[str] = []
+    few = view.too_few_notice()
+    if few:  # first: every number after it rests on the episodes that were scored
+        parts.append(few)
     main = [c for c in view.contrasts() if not c.placebo and c.effect is not None]
     band = view.band
     tol = 1e-9

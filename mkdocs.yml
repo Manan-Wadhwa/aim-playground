@@ -88,6 +88,7 @@ nav:
   - Start here:
       - Start here (no code): start-here.md
       - Questions and answers: faq.md
+      - How many runs do I need?: runs-needed.md
       - Glossary: glossary.md
   - Docs:
       - Overview: overview.md
@@ -97,6 +98,7 @@ nav:
       - Guides:
           - Write a scenario (no code): authoring/write-a-scenario.md
           - "Studio: experiments without code": guides/studio.md
+          - "Remote GPU: run a model on another machine": guides/remote-gpu.md
           - Reading a harness card: guides/harness-card.md
           - Reading the figures: guides/reading-the-figures.md
           - Leak catalogue: guides/leak-catalogue.md

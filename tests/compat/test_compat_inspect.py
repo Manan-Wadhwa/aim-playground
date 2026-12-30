@@ -171,14 +171,16 @@ def test_python_version_is_supported():
 
 
 def test_dependency_ranges_have_upper_bounds():
-    """COMPAT-013 inspect-ai is declared with a lower AND an upper bound; the supported range is in COMPAT.md."""
+    """COMPAT-013 inspect-ai is declared with a lower AND an upper bound; the supported range is in design/COMPAT.md."""
     deps = tomllib.loads((H.HARNESS / "pyproject.toml").read_text(encoding="utf-8"))["project"][
         "dependencies"
     ]
     req = next(Requirement(d) for d in deps if Requirement(d).name == "inspect-ai")
     ops = {s.operator for s in req.specifier}
     assert ">=" in ops and ("<" in ops or "<=" in ops)
-    assert str(version("inspect-ai")) in (H.HARNESS / "COMPAT.md").read_text(encoding="utf-8")
+    assert str(version("inspect-ai")) in (H.HARNESS / "design/COMPAT.md").read_text(
+        encoding="utf-8"
+    )
 
 
 @pytest.mark.gpu
@@ -209,7 +211,7 @@ def test_latest_inspect_release():
 
 
 def test_private_hook_listing_still_works():
-    """COMPAT-017 The private hook listing `hooks.py` relies on still returns registered hooks (COMPAT.md exception)."""
+    """COMPAT-017 The private hook listing `hooks.py` relies on still returns registered hooks (design/COMPAT.md exception)."""
     from inspect_ai.hooks._hooks import get_all_hooks
 
     from aim_playground.hooks import RECORD_SOURCE, registered_hooks
@@ -249,7 +251,7 @@ def test_record_hashes_of_the_golden_log_are_unchanged():
 
 
 def test_private_generate_config_reader_still_works(tmp_path):
-    """COMPAT-020 The private reader of the eval's generate config that `group.py` uses for per-member seeds still returns the run's seed inside a solver, and the controller's per-epoch seed (set through the private setter) reaches that sample's calls only (COMPAT.md exception)."""
+    """COMPAT-020 The private reader of the eval's generate config that `group.py` uses for per-member seeds still returns the run's seed inside a solver, and the controller's per-epoch seed (set through the private setter) reaches that sample's calls only (design/COMPAT.md exception)."""
     from inspect_ai import Task
     from inspect_ai import eval as inspect_eval
     from inspect_ai.dataset import Sample
@@ -291,3 +293,65 @@ def test_private_generate_config_reader_still_works(tmp_path):
     assert log.status == "success"
     by_epoch = sorted(e.config.seed for s in log.samples for e in s.events if e.event == "model")
     assert by_epoch == sorted(epoch_seed(11, e) for e in (1, 2, 3))
+
+
+def test_private_direct_model_info_lookup_still_works():
+    """COMPAT-021 The private direct model-info lookup that `audit._runs.register_local_model(keep_existing=True)` uses (the `local_model_info` hook) still answers from registered info and Inspect's database without building a model: None for an unknown local model, the registered info after `set_model_info`, and no call to `get_model` (design/COMPAT.md exception)."""
+    import inspect_ai.model._model as model_module
+    from inspect_ai.model import ModelInfo, set_model_info
+    from inspect_ai.model._model_info import _get_model_info_direct
+
+    from aim_playground.audit._runs import _model_info_known  # pyright: ignore[reportPrivateUsage]
+
+    built: list[str] = []
+    real = model_module.get_model
+    model_module.get_model = lambda *a, **k: built.append(str(a)) or real(*a, **k)
+    try:
+        assert _get_model_info_direct("hf/aim-test/compat-021") is None
+        assert not _model_info_known("hf/aim-test/compat-021")
+        set_model_info("hf/aim-test/compat-021", ModelInfo(context_length=7))
+        assert _get_model_info_direct("hf/aim-test/compat-021").context_length == 7
+        assert _model_info_known("hf/aim-test/compat-021")
+    finally:
+        model_module.get_model = real
+    assert built == []
+
+
+def test_private_hf_provider_names_still_exist():
+    """COMPAT-022 The private names of Inspect's `hf` provider that `aim_playground._hf_tools` reads and patches still exist with the shape it relies on (COMPAT.md exception): in the parser module `parse_tool_call_content(content, tools)`, called by `HFHandler.parse_assistant_response` through the module's global, plus `parse_tool_call` and `uuid`; and, where torch is installed, in the provider module `inspect_tools_to_string`, `batched_generate`, `HuggingFaceAPI.hf_chat(messages, tools)` and `HuggingFaceAPI.generate(input, tools, tool_choice, config)`, with a `decoder`, a `generator` and `end_tokens` on `GenerateInput`. The canary also says whether the installed Inspect still shows the two faults that can be checked without a model; when one is gone its workaround is no longer installed and can be removed once the floor has the fix."""
+    import dataclasses
+    import inspect
+
+    from inspect_ai.model._providers.util import hf_handler
+
+    from aim_playground import _hf_tools
+
+    signature = inspect.signature(hf_handler.parse_tool_call_content)
+    assert list(signature.parameters) == ["content", "tools"]
+    assert callable(hf_handler.parse_tool_call) and callable(hf_handler.uuid)
+    source = inspect.getsource(hf_handler.HFHandler.parse_assistant_response)
+    assert "parse_tool_call_content(" in source
+    _hf_tools.uninstall()
+    try:
+        faults = {"empty_arguments": _hf_tools.empty_arguments_fault()}
+        try:
+            from inspect_ai.model._providers import hf
+        except ImportError:  # the core environment has no torch; the mech environment checks it
+            hf = None
+        if hf is not None:
+            api = hf.HuggingFaceAPI
+            assert list(inspect.signature(api.hf_chat).parameters) == ["self", "messages", "tools"]
+            assert list(inspect.signature(api.generate).parameters) == [
+                "self", "input", "tools", "tool_choice", "config",
+            ]  # fmt: skip
+            assert inspect.iscoroutinefunction(hf.batched_generate)
+            fields = {f.name for f in dataclasses.fields(hf.GenerateInput)}
+            assert {"decoder", "generator", "end_tokens"} <= fields
+            assert "inspect_tools_to_string(" in inspect.getsource(api.hf_chat)
+            assert "batched_generate(" in inspect.getsource(api.generate)
+            faults["history_format"] = _hf_tools.history_format_fault()
+            assert set(_hf_tools.install()) == {k for k, v in faults.items() if v} | {"stop_reason"}
+        else:
+            assert set(_hf_tools.install(provider=False)) == {k for k, v in faults.items() if v}
+    finally:
+        _hf_tools.uninstall()

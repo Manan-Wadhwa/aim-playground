@@ -7,7 +7,7 @@ who takes part in the project: in the repository, its issues and pull requests, 
 ## Reporting
 
 Report behaviour that breaks the code of conduct to the maintainer listed in
-[`.github/CODEOWNERS`](.github/CODEOWNERS), privately, through GitHub's private reporting route described in
+[`.github/CODEOWNERS`](CODEOWNERS), privately, through GitHub's private reporting route described in
 [`SECURITY.md`](SECURITY.md). If the report concerns the maintainer, say so in the report; it will be
 handled with that conflict stated openly.
 

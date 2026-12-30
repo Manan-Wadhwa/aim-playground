@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Any, Final, cast
 
+from .._action_rate import reasons_text
 from ..card import HarnessCard, card_markdown
 from ..rundir import MANIFEST_NAME, RUN_NAME, RunDir, verify_run
 from ._mech import is_mech_run
@@ -123,6 +124,19 @@ def card_verdicts(card: HarnessCard) -> dict[str, bool | None]:
     return out
 
 
+def action_rate_summary(card: HarnessCard) -> dict[str, Any] | None:
+    """The card's action rate as the screens show it; None for a card written before the field.
+
+    The card's own record (`aim_playground.audit.action_rate`) plus ``reasons_text`` (the
+    unscored episodes by reason, in words). A reading aid: no verdict depends on it.
+    """
+    rate = card.action_rate
+    if rate is None:
+        return None
+    return {**rate.model_dump(mode="json"), "unscored": rate.unscored,
+            "reasons_text": reasons_text(rate.reasons)}  # fmt: skip
+
+
 def _summary(run: RunDir) -> dict[str, Any] | None:
     record = _json(run.run_json)
     if record is None:
@@ -132,6 +146,7 @@ def _summary(run: RunDir) -> dict[str, Any] | None:
     card = _json(run.derived / "harness_card.json")
     failed: list[str] | None = None
     no_verdict: list[str] | None = None
+    rate: dict[str, Any] | None = None
     if card is not None:
         try:
             parsed = HarnessCard.model_validate(card)
@@ -140,6 +155,7 @@ def _summary(run: RunDir) -> dict[str, Any] | None:
         else:
             failed = parsed.failed_checks()
             no_verdict = [name for name, v in card_verdicts(parsed).items() if v is None]
+            rate = action_rate_summary(parsed)
     if record.get("status") == "aborted":  # interrupted: Ctrl-C, or Stop in the studio
         status = "stopped"
     elif record.get("error"):
@@ -164,6 +180,7 @@ def _summary(run: RunDir) -> dict[str, Any] | None:
         "small_model": _kind(record) == "mech" and small_model(prov.get("model")),
         "failed_checks": failed,
         "no_verdict_checks": no_verdict,
+        "action_rate": rate,
     }
 
 

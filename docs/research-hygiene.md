@@ -88,8 +88,44 @@ honours seeds, and the test-retest noise floor measures real variation. `-M seed
 the run seed, exactly as `--seed N` (every call carries the run seed, so a model argument could not
 set another); giving both with different values is refused (exit 2). Scripted actors
 (`aim/mock`) are deterministic given the seed: two runs give the same canonical records and the
-same run root (DATA-008), which is how the harness itself is tested. Real models are usually not
-deterministic even with a seed; the trial ids stay the same, the records differ.
+same run root (DATA-008), which is how the harness itself is tested.
+
+What the seed fixes, by kind of model:
+
+| Model | Same command, same seed, run twice |
+|---|---|
+| `aim/mock` (scripted actors) | The same records and the same run root, on every machine. |
+| Local `hf/` model, through `aim run`, or `audit.run_all` with the model given by name | The same completions, on the same machine with the same package versions (CLI-113, CLI-117). See below. |
+| Local `hf/` model, through `inspect eval`, or a `Model` object you built yourself and passed to `audit.run_all` | Not deterministic: Inspect applies the seed once, when the model is built, and batches calls. |
+| Served models (`vllm/`, `sglang/`, a remote GPU server) | The seed is sent with every request; whether the result repeats is up to the server (batching on the server usually breaks it). |
+| API models | The seed is sent where the provider takes one. Most providers do not promise the same output. Treat as not deterministic. |
+
+**Local `hf/` models.** Inspect's `hf/` provider seeds torch once, when the weights are loaded, and
+then samples from torch's global random generator in a thread that batches whatever calls are
+waiting. A completion then depends on every call made before it and on which calls shared a
+batch, so two runs with one seed differed. `aim run` and `audit.run_all` (for a model they build
+themselves from its name) instead generate each
+call that carries a seed on its own (one at a time, a batch of one) and seed torch just before
+it, with a number derived from the call's seed, its messages and its tools
+(`audit._runs.call_seed`). A completion is then a function of the seed, the request and the
+generation settings (`--max-tokens`, temperature, ...):
+
+- the same command run twice gives the same completions, whatever the order in which samples run
+  and whatever `--max-samples` is;
+- a later epoch has its own seed, so the epochs of one sample still differ;
+- calls with different prompts do not share a random stream, and two calls with the same seed
+  and the same prompt (the same member twice in one epoch, say) give the same text;
+- it holds on one machine with one set of package versions and one device and dtype. Another
+  GPU model, another torch or transformers version, or CPU instead of GPU can change the numbers
+  and so the sampled tokens. Record the versions (`run.json` has them) and do not expect a
+  colleague's machine to reproduce your completions token for token;
+- the cost is throughput: seeded calls are not batched. On a GPU with many samples in flight
+  that is slower than Inspect's batching. `AIM_HF_BATCH=1` in the environment turns the per-call
+  seed off and gives Inspect's batching back; the run is then not reproducible, and nothing in
+  the run folder says so, so note it yourself;
+- Inspect's optional trio backend is not covered (calls go to Inspect unchanged).
+
+The trial ids are the same from run to run in every case; only the records can differ.
 
 ## What the validity checks can and cannot tell you
 

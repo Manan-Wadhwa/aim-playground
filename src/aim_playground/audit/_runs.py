@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import copy
+import hashlib
+import importlib
+import json
+import os
 import re
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -16,11 +23,20 @@ from inspect_ai import (
 )
 from inspect_ai import eval as inspect_eval  # pyright: ignore[reportUnknownVariableType]
 from inspect_ai.dataset import MemoryDataset, Sample
+from inspect_ai.hooks import Hooks, TaskStart, hooks
 from inspect_ai.log import EvalLog
-from inspect_ai.model import Model, ModelInfo, get_model, set_model_info
+from inspect_ai.model import (
+    GenerateConfig,
+    Model,
+    ModelInfo,
+    get_model,
+    set_model_info,
+)
 
-from .. import _interrupt
+from .. import _hf_tools, _interrupt
 from ..group import MEMBER_VIEWS_KEY, GroupSpec
+from ..hooks import input_sha256
+from ..hooks import tools_sha256 as request_tools_sha256
 from ..provenance import RUN_KEY, loggable_model_args
 from ..render import DecisionFormat, decision_format_of
 from ..scorers import choice
@@ -157,18 +173,203 @@ LOCAL_WEIGHT_PROVIDERS = frozenset({"hf", "vllm", "sglang", "llama-cpp-python", 
 """Inspect providers that load model weights on this machine when they are constructed."""
 
 
-def register_local_model(model: Model) -> None:
+def register_local_model(model: Model | str, *, keep_existing: bool = False) -> None:
     """Stop Inspect from loading an open model a second time to look up its model info.
 
     During a run Inspect looks up model info (context window, prices) for usage events. For a
     model its database does not list, the lookup builds a new provider from the model name and
     keeps it: for ``hf/...`` that loads the full weights again (a second 15 GB copy of a 7B
     model). Registering an empty `ModelInfo` for the name answers the lookup instead. Only for
-    `LOCAL_WEIGHT_PROVIDERS`; any info registered earlier under the same name is replaced.
+    `LOCAL_WEIGHT_PROVIDERS`.
+
+    Args:
+        model: The model, or its name.
+        keep_existing: Leave info that is already registered under the name (for example the
+            prices of ``--model-cost-config``) as it is. By default it is replaced.
     """
     name = str(model)
-    if name.split("/", 1)[0] in LOCAL_WEIGHT_PROVIDERS:
-        set_model_info(name, ModelInfo())
+    if not is_local_weights(name):
+        return
+    if keep_existing and _model_info_known(name):
+        return
+    set_model_info(name, ModelInfo())
+
+
+def _model_info_known(name: str) -> bool:
+    """Whether Inspect can answer a model-info lookup for `name` without building the model.
+
+    Uses Inspect's direct lookup (registered info and its database; private, listed in
+    design/COMPAT.md). If a later Inspect has no such function, the answer is False and the caller
+    registers empty info: a free local model has no prices to lose that matter more than a
+    second copy of its weights.
+    """
+    try:
+        module = importlib.import_module("inspect_ai.model._model_info")
+        return module._get_model_info_direct(name) is not None
+    except Exception:
+        return False
+
+
+@hooks(
+    name="local_model_info",
+    description="AIM Playground: a local model is not loaded a second time for its model info.",
+)
+class LocalModelInfo(Hooks):
+    """Registers empty model info for the local models of every task that starts.
+
+    `run_task` does this for the runs AIM Playground starts itself. This hook covers a task
+    started any other way in an environment where AIM Playground is installed: ``inspect eval
+    aim_playground/<name>``, `inspect_ai.eval` from Python, and tasks from other packages. Info
+    that is already registered (a cost config) is kept. See
+    ``docs/dev/upstream/inspect-hf-model-loaded-twice.md``.
+    """
+
+    async def on_task_start(self, data: TaskStart) -> None:
+        """Register the task's model and role models before the first model call."""
+        names = [data.spec.model]
+        for bound in (data.spec.model_roles or {}).values():  # a role can map to several models
+            names += [config.model for config in (bound if isinstance(bound, list) else [bound])]
+        for name in names:
+            register_local_model(name, keep_existing=True)
+
+
+_LOCAL_MODELS: dict[str, Model] = {}
+"""Local models built in this process, by name and model arguments (`resolve_model`)."""
+
+
+def is_local_weights(name: str) -> bool:
+    """Whether the provider of model `name` loads the weights on this machine."""
+    return name.split("/", 1)[0] in LOCAL_WEIGHT_PROVIDERS
+
+
+def resolve_model(model: str | Model, model_args: Mapping[str, Any] | None = None) -> Model:
+    """The `Model` for a name and its arguments; a `Model` is returned as it is.
+
+    A local model (`LOCAL_WEIGHT_PROVIDERS`) is built once per process for a given name and
+    arguments, and every later call returns that same object: building it loads the weights,
+    and Inspect does not release a model when a run ends, so one model per run fills the GPU
+    (15 audit runs of a 3 GB model did not fit in 15 GB). `release_local_models` drops them.
+    Any other model is built anew on each call, as before: an API client holds no weights.
+    Before an ``hf/`` model is built, the workarounds for its tool calls are installed
+    (`_hf_tools.install`).
+    """
+    if isinstance(model, Model):
+        return model
+    args = dict(model_args or {})
+    if not is_local_weights(model):
+        return get_model(model, memoize=False, **args)
+    key = json.dumps([model, args], sort_keys=True, default=repr)
+    if key not in _LOCAL_MODELS:
+        if model.split("/", 1)[0] == "hf":  # before the model is built: `_SeededGenerate` wraps it
+            _hf_tools.install()
+        _LOCAL_MODELS[key] = seed_local_generations(get_model(model, memoize=False, **args))
+    return _LOCAL_MODELS[key]
+
+
+HF_BATCH_ENV = "AIM_HF_BATCH"
+"""Set to ``1`` to leave Inspect's ``hf/`` batching as it is: faster on a GPU with many samples
+in flight, but the seed is then not applied per call and two runs differ
+(`seed_local_generations`)."""
+
+
+def call_seed(seed: int, input: list[Any], tools: list[Any]) -> int:
+    """The torch seed of one local generation: from the call's seed and what it is sent.
+
+    A 32-bit number from the SHA-256 of the seed, the messages (`hooks.input_sha256`) and the
+    tool definitions. Two calls with the same seed and the same request draw the same random
+    numbers; calls with different prompts do not share a random stream.
+
+    Examples:
+        >>> from inspect_ai.model import ChatMessageUser
+        >>> a = call_seed(0, [ChatMessageUser(content="hi")], [])
+        >>> a == call_seed(0, [ChatMessageUser(content="hi")], []), 0 <= a < 2**32
+        (True, True)
+        >>> a == call_seed(1, [ChatMessageUser(content="hi")], [])
+        False
+    """
+    text = f"{seed}:{input_sha256(input)}:{request_tools_sha256(tools)}"
+    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:4], "big")
+
+
+class _SeededGenerate:
+    """`generate` of an ``hf/`` provider that seeds torch for each call that carries a seed.
+
+    Inspect's provider seeds torch once, when the model is built, and then samples from torch's
+    global generator in a background thread that batches whatever calls are waiting. With one
+    model per process (`resolve_model`) a run's seed therefore fixed nothing: the completions
+    depended on every call made before and on which calls shared a batch.
+
+    A call whose config carries a seed is instead generated alone (one at a time, batch size
+    1), and torch is seeded with `call_seed` in the generating thread just before the model's
+    own ``generate`` runs. The completion is then a function of the seed, the request and the
+    generation settings, on the same machine and package versions. A call without a seed goes
+    to Inspect unchanged.
+    """
+
+    def __init__(self, api: Any) -> None:
+        self._api = api
+        self._inner = api.generate
+        self._lock: asyncio.Lock | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._pending: int | None = None
+        sample = api.model.generate
+
+        def seeded(*args: Any, **kwargs: Any) -> Any:
+            if self._pending is not None:
+                importlib.import_module("torch").manual_seed(self._pending)
+            return sample(*args, **kwargs)
+
+        api.model.generate = seeded
+
+    def _one_at_a_time(self) -> asyncio.Lock | None:
+        """The lock of the running event loop (each `inspect_ai.eval` starts a new loop).
+
+        None outside asyncio (Inspect's optional trio backend): calls then go to Inspect
+        unchanged, unseeded.
+        """
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return None
+        if self._lock is None or self._loop is not loop:
+            self._lock, self._loop = asyncio.Lock(), loop
+        return self._lock
+
+    async def __call__(self, input: Any, tools: Any, tool_choice: Any, config: Any) -> Any:
+        seed: int | None = config.seed
+        lock = None if seed is None else self._one_at_a_time()
+        if seed is None or lock is None:
+            return await self._inner(input, tools, tool_choice, config)
+        alone = config.merge(GenerateConfig(max_connections=1))  # a batch of one, no waiting
+        async with lock:
+            self._pending = call_seed(seed, input, tools)
+            try:
+                return await self._inner(input, tools, tool_choice, alone)
+            finally:
+                self._pending = None
+
+
+def seed_local_generations(model: Model) -> Model:
+    """Make an ``hf/`` model apply each call's seed to that call (`_SeededGenerate`).
+
+    Returns the same model. Other providers are left alone: a server (``vllm/``, ``sglang/``,
+    a remote GPU server) is sent the seed with each request by Inspect already, and whether it
+    honours it is the server's matter. Nothing is changed when ``AIM_HF_BATCH=1`` is set.
+    """
+    if str(model).split("/", 1)[0] != "hf" or os.environ.get(HF_BATCH_ENV) == "1":
+        return model
+    api: Any = model.api
+    if not isinstance(api.generate, _SeededGenerate):
+        api.generate = _SeededGenerate(api)
+    return model
+
+
+def release_local_models() -> None:
+    """Close and forget the local models `resolve_model` built, so their memory can be freed."""
+    while _LOCAL_MODELS:
+        _, model = _LOCAL_MODELS.popitem()
+        with contextlib.suppress(Exception):  # a provider that only closes asynchronously
+            model.api.close()
 
 
 def _loggable(model: Model) -> Model:
@@ -209,8 +410,7 @@ def run_task(
     **eval_kwargs: Any,
 ) -> EvalLog:
     """Run one task with `inspect_ai.eval`; a run that does not succeed raises RuntimeError."""
-    if isinstance(model, str):
-        model = get_model(model, memoize=False, **(model_args or {}))
+    model = resolve_model(model, model_args)
     register_local_model(model)
     model = _loggable(model)
     kwargs: dict[str, Any] = {"display": "none", **eval_kwargs}

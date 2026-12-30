@@ -7,7 +7,7 @@
 | Python | 3.11, 3.12, 3.13 on Linux, macOS and Windows |
 | inspect-ai | `>=0.3.297,<0.4`, tested at the oldest supported, the locked and the newest release |
 
-The tested versions, the measured test coverage and any known exceptions are listed in `COMPAT.md` in the
+The tested versions, the measured test coverage and any known exceptions are listed in `design/COMPAT.md` in the
 repository. `aim doctor` prints the versions you have and whether each is in the supported range.
 
 ## What "stable" means here

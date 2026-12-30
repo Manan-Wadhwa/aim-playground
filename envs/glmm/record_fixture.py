@@ -1,6 +1,6 @@
 """Record the lme4 fit of the ANA-012 dataset as the fast tier's stand-in for R (ANA-028).
 
-Run where R, lme4 and pymer4 are installed (the [glmm] container, COMPAT.md "The glmm
+Run where R, lme4 and pymer4 are installed (the [glmm] container, design/COMPAT.md "The glmm
 container"), from the repository root:
 
     python envs/glmm/record_fixture.py tests/data/glmm/ana012_lme4.json

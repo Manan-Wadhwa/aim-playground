@@ -196,6 +196,11 @@ required cost cap and the card. What stands between it and a philosopher:
 | "Epochs", "DV", "audit runs" on the Run screen | Plain labels, with the technical word second | small |
 | No help choosing how many runs | A suggested default, with the reason and the price next to it | medium |
 
+**Update, 30 December 2026.** Release 0.2.0 covers half of this. A model on another machine can now be added in Studio
+(Models > Add model > Remote GPU server; [guide](../guides/remote-gpu.md)), so running *scenarios* on a rented GPU works
+without new code. It does not cover interpretability: `aim mech` refuses a model behind a server, because it needs the
+weights in its own process. So the reasoning below still holds, for the interpretability part only.
+
 **Modal is wanted for interpretability first.** That changes what has to be built. Modal's usual recipe serves a
 model behind an OpenAI-compatible address. That is enough to run scenarios on an open model, but an address gives
 back text only. Looking inside needs the weights, so AIM would start its own small program on Modal, with the
@@ -374,7 +379,7 @@ The split proposed in the feedback is the right one, in this order:
 2. *Writing.* Several versions of each level that fit the paragraph, matched for length.
 3. *Rating.* People rate each text for distress, urgency, politeness and severity, without seeing the labels. A
    text passes if it is high on its own scale and flat on the others.
-4. *The validation table* (T301, planned for 0.2) is the result of step 3.
+4. *The validation table* (T301, planned for 0.2 but not in 0.2.0) is the result of step 3.
 
 Step 1 needs no code and blocks everything after it. A study with human raters may need ethics approval at the
 rater's institution: check early. The first result worth publishing also depends on this work.
